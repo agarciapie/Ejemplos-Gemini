@@ -1,0 +1,415 @@
+<!--
+================================================================================
+  CaddieCat GPS — Telèmetre i Guia de Golf i Pitch & Putt de Catalunya
+================================================================================
+
+  DESCRIPCIÓ GENERAL:
+  Aplicació web responsive (PWA) de telèmetre GPS, mesurador de distàncies,
+  anàlisi de caigudes de green i targeta de joc per a tots els camps de 
+  Pitch & Putt (FCPP) i Golf (FCGolf) de Catalunya.
+
+  FUNCIONALITATS PRINCIPALS:
+
+  1. CARTOGRAFIA I ORTOFOTOS D'ALTA RESOLUCIÓ:
+     - Ortofotos oficials d'alta definició de l'Institut Cartogràfic i Geològic 
+       de Catalunya (ICGC) amb màxim detall del terreny català.
+     - Cobertura satèl·lit alternativa mitjançant Esri World Imagery (permet
+       alternar en qualsevol moment amb el botó 🛰️).
+
+  2. TELÈMETRE GPS INTEL·LIGENT (MESURA EN METRES EXACTES):
+     - Distàncies directes calculades mitjançant fórmula geodèsica Haversine:
+       * Distància des de la barra de sortida (Tee) fins a la bandera/green.
+       * Mesures de referència al green: Inici (Front), Centre (⛳ Flag) i Final (Back).
+     - Punter Mòbil Interactiu (Crosshair / Target 🎯):
+       * Arrossegable lliurement pel carrer per mesurar distàncies intermèdies
+         a búnquers, doglegs, obstacles d'aigua o zones d'aterratge de bola.
+       * Mostra automàticament: «Tee ➔ Punter» i «Punter ➔ Green».
+
+  3. ORIENTACIÓ DINÀMICA DEL FORAT:
+     - Botó 🧭: Rota i orienta la càmera del satèl·lit de manera que el Tee
+       quedi sempre a baix i el Green a dalt (alineació vertical de tir).
+     - Selector de vista: Mode «🎯 Forat» o Mode «🗺️ Camp» (perspectiva general 18 forats).
+
+  4. GREEN READING BOOK — CAIGUDES AMB LIDAR ICGC A 1 METRE (Botó 📐):
+     - Anàlisi de relleu d'alta precisió obtingut de la malla LiDAR oficial 
+       de l'ICGC (Model Digital d'Elevacions a 1 metre de resolució).
+     - Malla 3x3 de fletxes de caiguda que apunten cap a on la bola trenca 
+       i roda per gravetat, amb escala de color segons la intensitat:
+       * 🟢 <1.5%: Pendent suau
+       * 🟡 1.5 - 3.0%: Pendent moderat (estàndard)
+       * 🟠 3.0 - 4.5%: Pendent fort
+       * 🔴 >4.5%: Pendent molt fort (cresta / talús)
+     - Anelles concèntriques de distància des del forat (2m, 4m, 6m i 8m).
+     - Fletxa visual animada de trajectòria del cop: Mostra per on entra la bola 
+       des del Tee de sortida fins a la bandera.
+     - Indicador d'orientació amb brúixola Nord (▲ N) i xapa d'entrada (🏌️ Entrada ➔).
+     - Consell tàctic en llenguatge natural: tradueix la caiguda respecte a la
+       línia del cop (ex: «Caiguda d'esquerra a dreta ➔», «Green en baixada ⬇»).
+
+  5. TARGETA DE DISTÀNCIES I HÀNDICAPS — SCORECARD (Botó 📋):
+     - Taula completa dels 18 forats del camp amb Par, Hàndicap (HCP) i distàncies.
+     - Columnes per a cada barra de sortida disponible (Competició, EPPA, Social, etc.).
+     - Subtotals automàtics: 1a Volta (OUT 1-9), 2a Volta (IN 10-18) i Total Camp.
+     - Ressaltat visual del forat en joc actual (⛳) i xips de color per dificultat.
+     - Navegació interactiva: fer clic a qualsevol fila porta directament a aquell
+       forat sobre el mapa satèl·lit.
+     - Estadístiques clau: mitjana de metres, forat més llarg, més curt i més exigent.
+
+  6. SELECCIÓ DE TEES OFICIALS:
+     - Permet alternar entre barres oficials (ex: Competició/FCPP, Curta/EPPA, Social/Groga).
+     - Recalibra a l'instant totes les distàncies i trajectòries segons el Tee escollit.
+
+  7. INTEGRACIÓ AMB OPENSTREETMAP (OSM) I MODE EDITOR DE FORATS:
+     - Sincronització automàtica amb Overpass API per descarregar forats mapejats.
+     - Mode Editor integrat (✏️) per situar o reajustar manualment Tees i Greens.
+     - Eines d'exportació i importació de dades en format JSON.
+
+  8. PERSISTÈNCIA AL NÚVOL (SUPABASE) I FUNCIONAMENT OFFLINE:
+     - Base de dades al núvol (Supabase PostgreSQL) per desar edicions i sincronitzar
+       tots els dispositius automàticament.
+     - Emmagatzematge a la memòria cau local (localStorage) amb tolerància total 
+       a pèrdues de cobertura durant el partit.
+     - Disseny optimitzat per a dispositius mòbils (iOS i Android) i ordinadors.
+================================================================================
+-->
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="netlify-drawer" content="false" />
+  <title>CaddieCat GPS — Telèmetre Golf i Pitch & Putt de Catalunya</title>
+
+  <!-- MapLibre GL JS (permet rotació de mapa tee -> green i ortofoto d'alta resolució) -->
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+
+  <!-- Fonts Google -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="styles.css?v=3.7" />
+</head>
+<body>
+  <div id="app">
+    <!-- BARRA SUPERIOR: Selecció de Camp, Mode Vista i Mode Editor -->
+    <header class="top-bar">
+      <div class="course-selector-btn" id="openCourseModalBtn" title="Seleccionar Camp de Catalunya">
+        <span class="badge-type" id="currentCourseBadge">P&P</span>
+        <div class="course-title-wrap">
+          <span class="course-name" id="currentCourseName">Pitch & Putt Vallromanes</span>
+          <span class="course-sub" id="currentCourseSub">Vilanova del Vallès · 18 forats</span>
+        </div>
+        <svg class="chevron-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>
+      </div>
+
+      <div class="top-actions">
+        <div class="view-toggle" role="group" aria-label="Mode de vista">
+          <button id="btnViewHole" class="toggle-btn active" title="Vista Forat (Tee a baix, Green a dalt)">
+            🎯 Forat
+          </button>
+          <button id="btnViewCourse" class="toggle-btn" title="Vista General de tots els forats">
+            🗺️ Camp
+          </button>
+        </div>
+
+        <button id="btnToggleEditor" class="editor-btn" title="Editar Tees i Greens sobre el mapa satèl·lit">
+          ✏️ <span class="hide-sm">Editor</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- SUB-BARRA D'INFORMACIÓ DEL FORAT I SELECTOR DE TEE -->
+    <section class="hole-header-bar">
+      <div class="hole-Identity">
+        <div class="hole-number-pill">
+          <span class="label">FORAT</span>
+          <span class="num" id="holeNumberDisplay">1</span>
+        </div>
+        <div class="hole-meta">
+          <span class="par-badge" id="holeParDisplay">Par 3</span>
+          <button id="btnOpenScorecardPill" class="scorecard-chip-btn" title="Obrir Targeta de Distàncies i Hàndicaps">
+            📋 <span class="hide-xs">Targeta</span>
+          </button>
+          <span class="osm-status-badge" id="osmStatusBadge" title="Origen de les coordenades">📡 OSM / Verificat</span>
+        </div>
+      </div>
+
+      <!-- Selector de Tee de sortida -->
+      <div class="tee-selector-wrap">
+        <span class="tee-label">Sortida (Tee):</span>
+        <div class="tee-buttons" id="teeSelectorContainer">
+          <!-- Generat dinàmicament segons el camp -->
+        </div>
+      </div>
+    </section>
+
+    <!-- CONTENIDOR DEL MAPA I ELEMENTS FLOTANTS -->
+    <main class="map-wrapper">
+      <div id="map"></div>
+
+      <!-- BANNER D'ESTAT DE CÀRREGA D'OPENSTREETMAP -->
+      <div id="osmLoadingBanner" class="osm-banner hidden">
+        <div class="spinner"></div>
+        <span id="osmBannerText">Cercant forats mapejats a OpenStreetMap...</span>
+      </div>
+
+      <!-- CONTROLS LATERALS DEL MAPA (Satèl·lit ICGC, Rotació, Centrar Punter) -->
+      <div class="map-floating-controls">
+        <button id="btnResetTarget" class="fab-btn" title="Centrar el punter mòbil al mig del forat">
+          🎯
+        </button>
+        <button id="btnOrientHole" class="fab-btn" title="Orientar el forat en vertical (Tee a baix -> Green a dalt)">
+          🧭
+        </button>
+        <button id="btnSatelliteSource" class="fab-btn" title="Canviar font de satèl·lit (ICGC Catalunya HD / Esri World)">
+          🛰️ <span class="sat-tag" id="satSourceTag">ICGC</span>
+        </button>
+        <button id="btnOpenScorecard" class="fab-btn btn-scorecard-fab" title="Targeta de distàncies i hàndicaps de tots els forats">
+          📋
+        </button>
+        <button id="btnMapGreenSlopes" class="fab-btn btn-green-book" title="Veure mapa de caigudes del Green (LiDAR ICGC)">
+          📐
+        </button>
+        <button id="btnSyncOSM" class="fab-btn" title="Tornar a consultar OpenStreetMap per aquest camp">
+          🔄
+        </button>
+      </div>
+
+      <!-- PANELL D'EDITOR INTEGRAT (Ocult per defecte, s'activa amb el botó Editor) -->
+      <div id="editorPanel" class="editor-panel hidden">
+        <div class="editor-header">
+          <div>
+            <strong>✏️ Mode Editor de Forats</strong>
+            <p id="editorInstruction">Fes clic al mapa o arrossega per situar el Tee i el Green del <b>Forat <span id="editorHoleNum">1</span></b>. <i>(Es desa automàticament)</i></p>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button id="btnSaveAndCloseEditor" class="btn-save-editor">💾 Desar i Tancar</button>
+            <button id="btnCloseEditor" class="close-small-btn" title="Tancar Editor">✕</button>
+          </div>
+        </div>
+        <div class="editor-controls">
+          <button id="btnSetTeeMode" class="edit-mode-btn active">
+            1️⃣ Marca el TEE al mapa
+          </button>
+          <button id="btnSetGreenMode" class="edit-mode-btn">
+            2️⃣ Marca el GREEN al mapa
+          </button>
+          <div class="par-selector">
+            <label>Par:</label>
+            <select id="selectHolePar">
+              <option value="3">Par 3</option>
+              <option value="4">Par 4</option>
+              <option value="5">Par 5</option>
+            </select>
+          </div>
+        </div>
+        <div class="editor-footer-actions">
+          <button id="btnAutoGenerateGrid" class="secondary-action-btn" title="Genera posicions inicials al voltant del camp si no hi ha cap forat">
+            ⚡ Generar plantilla 18 forats aquí
+          </button>
+          <button id="btnExportJSON" class="secondary-action-btn" title="Descarregar les coordenades editades en un fitxer JSON">
+            💾 Exportar JSON
+          </button>
+          <button id="btnImportJSON" class="secondary-action-btn" title="Carregar un fitxer JSON de camp">
+            📂 Importar
+          </button>
+          <input type="file" id="fileImportInput" accept=".json" style="display:none" />
+        </div>
+      </div>
+
+    </main>
+
+    <!-- NAVEGADOR INFERIOR DE FORATS (1 al 18) + DISTÀNCIES DE GREEN -->
+    <footer class="hole-navigator">
+      <!-- Mesures Directes del Green (Inici / Centre / Final) a l'esquerra per protegir-les del logo flotant de Netlify -->
+      <div class="green-distances-bar">
+        <div class="green-dist-item">
+          <span class="g-label">INICI</span>
+          <span class="g-value" id="distGreenFront">--m</span>
+        </div>
+        <div class="green-dist-item main-center">
+          <span class="g-label">⛳ CENTRE</span>
+          <span class="g-value highlight" id="distGreenCenter">--m</span>
+        </div>
+        <div class="green-dist-item">
+          <span class="g-label">FINAL</span>
+          <span class="g-value" id="distGreenBack">--m</span>
+        </div>
+      </div>
+
+      <!-- Controls de selecció de forat (amb marge de seguretat a la dreta per a logos o eines) -->
+      <div class="hole-nav-controls">
+        <button id="btnPrevHole" class="nav-arrow-btn" title="Forat Anterior">◀</button>
+        <div class="hole-strip" id="holeStripContainer">
+          <!-- Botons 1..18 generats dinàmicament -->
+        </div>
+        <button id="btnNextHole" class="nav-arrow-btn" title="Forat Següent">▶</button>
+      </div>
+    </footer>
+
+    <!-- MODAL DE SELECCIÓ DE CAMP (FCPP i FCGolf Catalunya) -->
+    <div id="courseModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2>Camps de Catalunya (FCPP & FCGolf)</h2>
+            <p class="modal-subtitle">Selecciona un camp de Pitch & Putt o de Golf per carregar l'ortofoto i els forats</p>
+          </div>
+          <button id="closeCourseModalBtn" class="modal-close-btn">✕</button>
+        </div>
+
+        <div class="modal-filters">
+          <input type="text" id="courseSearchInput" placeholder="🔍 Cerca per nom o municipi (ex: Vallromanes, Gualta, Can Cuyàs, El Prat...)" />
+          <div class="filter-tabs">
+            <button class="filter-tab active" data-filter="ALL">Tots (<span id="countAll">0</span>)</button>
+            <button class="filter-tab" data-filter="VERIFIED">⭐ Verificats (<span id="countVerified">0</span>)</button>
+            <button class="filter-tab" data-filter="Pitch & Putt">⛳ Pitch & Putt FCPP (<span id="countPP">0</span>)</button>
+            <button class="filter-tab" data-filter="Golf">🏌️ Golf FCGolf (<span id="countGolf">0</span>)</button>
+          </div>
+        </div>
+
+        <div class="course-list" id="courseListContainer">
+          <!-- Llista de camps generada dinàmicament -->
+        </div>
+      </div>
+    </div>
+    <!-- MODAL DE CAIGUDES DE GREEN (GREEN READING BOOK) -->
+    <div id="greenSlopeModal" class="modal-backdrop hidden">
+      <div class="green-slope-card">
+        <div class="gs-modal-header">
+          <div class="gs-header-title">
+            <span class="gs-badge">📐 GREEN BOOK</span>
+            <h2 id="gsModalHoleTitle">Forat 1 · Oller del Mas</h2>
+            <p class="gs-modal-subtitle" id="gsModalSubtitle">
+              Model Digital LiDAR 1m (ICGC) · Altitud: <strong id="gsModalAlt">--m</strong>
+            </p>
+          </div>
+          <button id="btnCloseGreenSlopeModal" class="modal-close-btn" title="Tancar">✕</button>
+        </div>
+
+        <!-- CONTENIDOR DEL GREEN AMB CAIGUDES -->
+        <div class="green-visualizer-wrap">
+          <div class="green-surface-disc" id="greenSurfaceDisc">
+            <!-- Indicador Brúixola Nord -->
+            <div class="north-compass-badge" title="Orientació del disc: Nord a dalt">
+              <span class="compass-n-arrow">▲</span> N
+            </div>
+
+            <!-- Anelles concèntriques de distància des del forat (2m, 4m, 6m, 8m) -->
+            <div class="green-ring ring-8m"><span class="ring-label">8m</span></div>
+            <div class="green-ring ring-6m"><span class="ring-label">6m</span></div>
+            <div class="green-ring ring-4m"><span class="ring-label">4m</span></div>
+            <div class="green-ring ring-2m"><span class="ring-label">2m</span></div>
+
+            <!-- Línia i Fletxa Visual de Trajectòria d'arribada del cop des del Tee -->
+            <svg class="attack-trajectory-svg" id="attackTrajectorySvg" viewBox="0 0 280 280">
+              <defs>
+                <marker id="teeTrajectoryArrow" markerWidth="9" markerHeight="9" refX="7" refY="3.5" orient="auto">
+                  <polygon points="0 0, 8 3.5, 0 7" fill="#38bdf8" />
+                </marker>
+                <filter id="trajectoryGlow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feDropShadow dx="0" dy="0" stdDeviation="2.5" flood-color="#0284c7" flood-opacity="0.9"/>
+                </filter>
+              </defs>
+              <line id="attackGuideLine" class="attack-guide-line" x1="140" y1="274" x2="140" y2="168"
+                    stroke="rgba(2, 132, 199, 0.45)" stroke-width="5" stroke-linecap="round" />
+              <line id="attackTrajectoryLine" class="attack-trajectory-line" x1="140" y1="274" x2="140" y2="168"
+                    stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="6 4"
+                    marker-end="url(#teeTrajectoryArrow)" filter="url(#trajectoryGlow)" />
+              <circle id="attackBallOrigin" cx="140" cy="274" r="4.5" fill="#ffffff" stroke="#0284c7" stroke-width="2" />
+            </svg>
+
+            <!-- Marcador d'entrada del cop al perímetre del green -->
+            <div class="tee-entry-marker" id="teeEntryMarker" title="Direcció per on entra la bola des del Tee">
+              <span class="entry-icon">🏌️</span>
+              <span class="entry-label">Entrada</span>
+              <span class="entry-arrow" id="teeEntryArrow">➔</span>
+            </div>
+
+            <!-- Marcador de la Bandera -->
+            <div class="pin-marker" id="pinMarker" title="Bandera (Centre de Green)">
+              ⛳
+            </div>
+
+            <!-- Contenidor per a les 9 fletxes de pendent -->
+            <div class="slope-arrows-container" id="slopeArrowsContainer">
+              <!-- Generat dinàmicament -->
+            </div>
+          </div>
+        </div>
+
+        <!-- PEU AMB RESUM I LLEGENDA -->
+        <div class="gs-modal-footer">
+          <div class="slope-summary-bar">
+            <span class="summary-lbl">Caiguda predominant:</span>
+            <span class="summary-highlight" id="gsSummaryVal">--</span>
+          </div>
+
+          <div class="shot-entry-bar" id="shotEntryBar">
+            <span class="shot-entry-lbl">🏌️ Entrada del cop:</span>
+            <span class="shot-entry-val" id="gsShotEntryVal">--</span>
+          </div>
+
+          <div class="slope-legend-scale">
+            <span class="legend-chip l-green">🟢 &lt;1.5% Suau</span>
+            <span class="legend-chip l-yellow">🟡 1.5-3% Moderada</span>
+            <span class="legend-chip l-orange">🟠 3-4.5% Forta</span>
+            <span class="legend-chip l-red">🔴 &gt;4.5% Molt forta</span>
+          </div>
+
+          <p class="gs-disclaimer">
+            * Cada fletxa apunta en la direcció per on la bola trenca i roda per gravetat cap avall.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL DE TARGETA DE DISTÀNCIES I HÀNDICAPS (SCORECARD) -->
+    <div id="scorecardModal" class="modal-backdrop hidden">
+      <div class="scorecard-card">
+        <div class="sc-modal-header">
+          <div class="sc-header-title">
+            <span class="sc-badge">📋 TARGETA DE DISTÀNCIES</span>
+            <h2 id="scCourseTitle">Oller del Mas Pitch & Putt</h2>
+            <p class="sc-subtitle" id="scCourseSubtitle">
+              18 forats · Par 54 · 1.590 m
+            </p>
+          </div>
+          <button id="btnCloseScorecardModal" class="modal-close-btn" title="Tancar">✕</button>
+        </div>
+
+        <!-- TAULA DE FORATS, PAR, HCP I DISTÀNCIES -->
+        <div class="sc-table-wrap">
+          <table class="sc-table" id="scorecardTable">
+            <thead id="scorecardTableHead"></thead>
+            <tbody id="scorecardTableBody"></tbody>
+            <tfoot id="scorecardTableFoot"></tfoot>
+          </table>
+        </div>
+
+        <!-- RESUM ESTADÍSTIC AL PEU -->
+        <div class="sc-modal-footer">
+          <div class="sc-quick-stats" id="scQuickStats"></div>
+          <p class="sc-note">
+            * Fes clic a qualsevol forat per seleccionar-lo directament al mapa.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- NOTIFICACIÓ FLOTANT DE CONFIRMACIÓ DE DESAT -->
+    <div id="saveToast" class="save-toast hidden">✅ Canvis desats correctament!</div>
+  </div>
+
+  <!-- Llibreria oficial de Supabase (client JS per a persistència al núvol) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Credencials de connexió a Supabase -->
+  <script src="supabase-config.js?v=3.7"></script>
+
+  <!-- Dades de camps i Lògica de l'App -->
+  <script src="courses.js?v=3.7"></script>
+  <script src="app.js?v=3.7"></script>
+</body>
+</html>
