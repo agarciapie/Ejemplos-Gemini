@@ -1643,15 +1643,34 @@ async function openGreenSlopeModal() {
     entryArrow.style.transform = "rotate(0deg)";
   }
 
-  // 3. Indicador de brúixola (Nord): rota en funció del cop per indicar on queda el Nord real
+  // 3. Indicador de brúixola (Nord): agulla gran, 3D i clara que rota segons el Nord geogràfic real
   const screenNorthBearing = Math.round(((0 - flightBearing) % 360 + 360) % 360);
-  const compassArrow = document.querySelector(".compass-n-arrow");
-  if (compassArrow) {
-    compassArrow.style.transform = `rotate(${screenNorthBearing}deg)`;
+  const needleGroup = document.getElementById("compassNeedleGroup") || document.querySelector(".compass-n-arrow");
+  if (needleGroup) {
+    needleGroup.setAttribute("transform", `rotate(${screenNorthBearing} 30 30)`);
+    needleGroup.style.transform = `rotate(${screenNorthBearing}deg)`;
+    needleGroup.style.transformOrigin = "30px 30px";
   }
+
+  // Etiqueta de text cardinal de la brúixola (indica cap a on queda el Nord a la pantalla)
+  const compassLabel = document.getElementById("compassBadgeLabel");
+  if (compassLabel) {
+    let arrowIcon = "⬆";
+    if (screenNorthBearing >= 337.5 || screenNorthBearing < 22.5) arrowIcon = "⬆";
+    else if (screenNorthBearing < 67.5) arrowIcon = "↗";
+    else if (screenNorthBearing < 112.5) arrowIcon = "➔";
+    else if (screenNorthBearing < 157.5) arrowIcon = "↘";
+    else if (screenNorthBearing < 202.5) arrowIcon = "⬇";
+    else if (screenNorthBearing < 247.5) arrowIcon = "↙";
+    else if (screenNorthBearing < 292.5) arrowIcon = "⬅";
+    else arrowIcon = "↖";
+
+    compassLabel.textContent = `Nord: ${arrowIcon} (${screenNorthBearing}°)`;
+  }
+
   const compassBadge = document.querySelector(".north-compass-badge");
   if (compassBadge) {
-    compassBadge.title = `Orientació subjectiva (Cop a ${flightBearing}°). La fletxa vermella indica el Nord real (${screenNorthBearing}°).`;
+    compassBadge.title = `Brúixola: L'agulla vermella amb la 'N' indica el Nord real (${screenNorthBearing}° respecte a la teva línia de tir).`;
   }
 
   // 4. Renderitzem les fletxes rotades respecte a la línia de tir del jugador

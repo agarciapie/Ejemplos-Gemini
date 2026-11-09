@@ -1199,28 +1199,46 @@ a[href*="netlify.com"] {
 /* Brúixola indicador Nord (a la vista de caigudes del Green) */
 .north-compass-badge {
   position: absolute;
-  top: 8px;
-  left: 8px;
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  color: #f8fafc;
-  font-size: 0.65rem;
-  font-weight: 800;
-  padding: 2px 7px;
-  border-radius: 6px;
-  z-index: 14;
-  pointer-events: none;
+  top: 12px;
+  left: 14px;
+  z-index: 20;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 3px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  gap: 4px;
+  pointer-events: none;
 }
 
-.compass-n-arrow {
-  color: #ef4444;
-  font-size: 0.6rem;
-  display: inline-block;
-  transition: transform 0.3s ease;
+.compass-dial-wrap {
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.compass-dial-svg {
+  display: block;
+  width: 52px;
+  height: 52px;
+}
+
+.compass-needle-group {
+  transform-origin: 30px 30px;
+  transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.compass-badge-label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: #f8fafc;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+  padding: 1.5px 7px;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  letter-spacing: 0.02em;
 }
 
 /* Trajectòria visual del cop (Fletxa d'entrada des del Tee cap a la Bandera) */
