@@ -441,7 +441,7 @@ html, body {
   position: fixed;
   bottom: 84px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
   background: #10b981;
   color: #022c22;
   font-weight: 700;
@@ -621,7 +621,7 @@ html, body {
   position: absolute;
   top: -32px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
   background: #0f172a;
   border: 2px solid #fbbf24;
   color: #fff;
@@ -1219,6 +1219,8 @@ a[href*="netlify.com"] {
 .compass-n-arrow {
   color: #ef4444;
   font-size: 0.6rem;
+  display: inline-block;
+  transition: transform 0.3s ease;
 }
 
 /* Trajectòria visual del cop (Fletxa d'entrada des del Tee cap a la Bandera) */
@@ -1244,7 +1246,9 @@ a[href*="netlify.com"] {
 /* Marcador d'entrada del cop al perímetre del green */
 .tee-entry-marker {
   position: absolute;
-  transform: translate(-50%, -50%);
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1303,7 +1307,7 @@ a[href*="netlify.com"] {
   position: absolute;
   bottom: 8px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
   background: rgba(15, 23, 42, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 12px;

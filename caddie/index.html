@@ -40,9 +40,9 @@
        * 🟠 3.0 - 4.5%: Pendent fort
        * 🔴 >4.5%: Pendent molt fort (cresta / talús)
      - Anelles concèntriques de distància des del forat (2m, 4m, 6m i 8m).
-     - Fletxa visual animada de trajectòria del cop: Mostra per on entra la bola 
-       des del Tee de sortida fins a la bandera.
-     - Indicador d'orientació amb brúixola Nord (▲ N) i xapa d'entrada (🏌️ Entrada ➔).
+     - Perspectiva subjectiva del jugador: l'entrada del cop queda SEMPRE a baix 
+       (6 hores) cap a la bandera, i el green es rota segons la línia del cop.
+     - Indicador d'orientació amb brúixola (▲ N) que rota per indicar el Nord real.
      - Consell tàctic en llenguatge natural: tradueix la caiguda respecte a la
        línia del cop (ex: «Caiguda d'esquerra a dreta ➔», «Green en baixada ⬇»).
 
@@ -89,7 +89,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=3.7" />
+  <link rel="stylesheet" href="styles.css?v=3.9" />
 </head>
 <body>
   <div id="app">
@@ -293,7 +293,7 @@
         <div class="green-visualizer-wrap">
           <div class="green-surface-disc" id="greenSurfaceDisc">
             <!-- Indicador Brúixola Nord -->
-            <div class="north-compass-badge" title="Orientació del disc: Nord a dalt">
+            <div class="north-compass-badge" title="Orientació subjectiva (la fletxa vermella indica el Nord real)">
               <span class="compass-n-arrow">▲</span> N
             </div>
 
@@ -324,8 +324,8 @@
             <!-- Marcador d'entrada del cop al perímetre del green -->
             <div class="tee-entry-marker" id="teeEntryMarker" title="Direcció per on entra la bola des del Tee">
               <span class="entry-icon">🏌️</span>
-              <span class="entry-label">Entrada</span>
-              <span class="entry-arrow" id="teeEntryArrow">➔</span>
+              <span class="entry-label">Entrada del cop</span>
+              <span class="entry-arrow" id="teeEntryArrow">⬆</span>
             </div>
 
             <!-- Marcador de la Bandera -->
@@ -406,10 +406,10 @@
   <!-- Llibreria oficial de Supabase (client JS per a persistència al núvol) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Credencials de connexió a Supabase -->
-  <script src="supabase-config.js?v=3.7"></script>
+  <script src="supabase-config.js?v=3.9"></script>
 
   <!-- Dades de camps i Lògica de l'App -->
-  <script src="courses.js?v=3.7"></script>
-  <script src="app.js?v=3.7"></script>
+  <script src="courses.js?v=3.9"></script>
+  <script src="app.js?v=3.9"></script>
 </body>
 </html>

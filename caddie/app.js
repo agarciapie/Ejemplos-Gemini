@@ -1602,62 +1602,59 @@ async function openGreenSlopeModal() {
   }
 
   // Renderitzem les 9 fletxes sobre el disc de green (centre = 140px, 1m ~= 16px)
-  // Càlcul de la posició i trajectòria d'arribada al Green
+  // Visió subjectiva des de la perspectiva del jugador:
+  // El punt d'entrada del cop es fixa SEMPRE a baix (6 hores, y=274) i la bola avança cap al centre (y=168).
+  // La superfície del green es rota de manera que el rumb del cop (flightBearing) queda orientat cap amunt.
   const flightBearing = teeBearing;
-  const teeAzimuth = (flightBearing + 180) % 360;
-  const teeAngleRad = (teeAzimuth * Math.PI) / 180.0;
+  const radFlight = (flightBearing * Math.PI) / 180.0;
+  const cosF = Math.cos(radFlight);
+  const sinF = Math.sin(radFlight);
 
-  const entryRadius = 136.0;
-  const targetRadius = 26.0;
-  const badgeRadius = 118.0;
-
-  const xEntry = Math.round(140 + entryRadius * Math.sin(teeAngleRad));
-  const yEntry = Math.round(140 - entryRadius * Math.cos(teeAngleRad));
-
-  const xTarget = Math.round(140 + targetRadius * Math.sin(teeAngleRad));
-  const yTarget = Math.round(140 - targetRadius * Math.cos(teeAngleRad));
-
-  const xBadge = Math.round(140 + badgeRadius * Math.sin(teeAngleRad));
-  const yBadge = Math.round(140 - badgeRadius * Math.cos(teeAngleRad));
-
+  // 1. Trajectòria fixa d'arribada: sempre des de baix (x=140, y=274) cap a la bandera (x=140, y=168)
   const trajectoryLine = document.getElementById("attackTrajectoryLine");
   const guideLine = document.getElementById("attackGuideLine");
   const ballOrigin = document.getElementById("attackBallOrigin");
   if (trajectoryLine && guideLine && ballOrigin) {
-    trajectoryLine.setAttribute("x1", xEntry);
-    trajectoryLine.setAttribute("y1", yEntry);
-    trajectoryLine.setAttribute("x2", xTarget);
-    trajectoryLine.setAttribute("y2", yTarget);
+    trajectoryLine.setAttribute("x1", 140);
+    trajectoryLine.setAttribute("y1", 274);
+    trajectoryLine.setAttribute("x2", 140);
+    trajectoryLine.setAttribute("y2", 168);
 
-    guideLine.setAttribute("x1", xEntry);
-    guideLine.setAttribute("y1", yEntry);
-    guideLine.setAttribute("x2", xTarget);
-    guideLine.setAttribute("y2", yTarget);
+    guideLine.setAttribute("x1", 140);
+    guideLine.setAttribute("y1", 274);
+    guideLine.setAttribute("x2", 140);
+    guideLine.setAttribute("y2", 168);
 
-    ballOrigin.setAttribute("cx", xEntry);
-    ballOrigin.setAttribute("cy", yEntry);
+    ballOrigin.setAttribute("cx", 140);
+    ballOrigin.setAttribute("cy", 274);
   }
 
+  // 2. Marcador d'entrada del cop: centrat a la part inferior
   const entryMarker = document.getElementById("teeEntryMarker");
   const entryArrow = document.getElementById("teeEntryArrow");
   if (entryMarker) {
-    entryMarker.style.left = `${xBadge}px`;
-    entryMarker.style.top = `${yBadge}px`;
+    entryMarker.style.left = "50%";
+    entryMarker.style.top = "";
+    entryMarker.style.bottom = "8px";
+    entryMarker.style.transform = "translateX(-50%)";
   }
   if (entryArrow) {
-    entryArrow.style.transform = `rotate(${flightBearing}deg)`;
+    entryArrow.textContent = "⬆";
+    entryArrow.style.transform = "rotate(0deg)";
   }
 
-  let originCard = "Sud";
-  if (teeAzimuth >= 337.5 || teeAzimuth < 22.5) originCard = "Nord";
-  else if (teeAzimuth < 67.5) originCard = "Nord-Est";
-  else if (teeAzimuth < 112.5) originCard = "Est";
-  else if (teeAzimuth < 157.5) originCard = "Sud-Est";
-  else if (teeAzimuth < 202.5) originCard = "Sud";
-  else if (teeAzimuth < 247.5) originCard = "Sud-Oest";
-  else if (teeAzimuth < 292.5) originCard = "Oest";
-  else originCard = "Nord-Oest";
+  // 3. Indicador de brúixola (Nord): rota en funció del cop per indicar on queda el Nord real
+  const screenNorthBearing = Math.round(((0 - flightBearing) % 360 + 360) % 360);
+  const compassArrow = document.querySelector(".compass-n-arrow");
+  if (compassArrow) {
+    compassArrow.style.transform = `rotate(${screenNorthBearing}deg)`;
+  }
+  const compassBadge = document.querySelector(".north-compass-badge");
+  if (compassBadge) {
+    compassBadge.title = `Orientació subjectiva (Cop a ${flightBearing}°). La fletxa vermella indica el Nord real (${screenNorthBearing}°).`;
+  }
 
+  // 4. Renderitzem les fletxes rotades respecte a la línia de tir del jugador
   const pxPerMeter = 16.0;
   arrowsContainer.innerHTML = "";
 
@@ -1671,10 +1668,19 @@ async function openGreenSlopeModal() {
     sumVx += Math.sin(rad);
     sumVy += Math.cos(rad);
 
+    // Rotació de coordenades mundials (dx=Est, dy=Nord) al sistema de referència del jugador:
+    // Eix X_jugador (Dreta/Esquerra), Eix Y_jugador (Davant/Darrere)
+    const xPlayer = arr.dx * cosF - arr.dy * sinF;
+    const yPlayer = arr.dx * sinF + arr.dy * cosF;
+
+    const leftPx = Math.round(140 + xPlayer * pxPerMeter);
+    const topPx = Math.round(140 - yPlayer * pxPerMeter);
+
+    // Angle relatiu de la fletxa en pantalla:
+    const screenArrowAngle = Math.round(((arr.bearing - flightBearing) % 360 + 360) % 360);
+
     const itemEl = document.createElement("div");
     itemEl.className = "slope-arrow-item";
-    const leftPx = 140 + arr.dx * pxPerMeter;
-    const topPx = 140 - arr.dy * pxPerMeter;
     itemEl.style.left = `${leftPx}px`;
     itemEl.style.top = `${topPx}px`;
 
@@ -1692,7 +1698,7 @@ async function openGreenSlopeModal() {
     }
 
     itemEl.innerHTML = `
-      <div class="arrow-svg-wrap" style="transform: rotate(${arr.bearing}deg);" title="Caiguda cap a ${arr.bearing}°">
+      <div class="arrow-svg-wrap" style="transform: rotate(${screenArrowAngle}deg);" title="Caiguda real a ${arr.bearing}° (en pantalla ${screenArrowAngle}°)">
         <svg viewBox="0 0 24 24" fill="${arrowColor}">
           <path d="M12 2L4.5 15h5v7h5v-7h5L12 2z"/>
         </svg>
@@ -1704,34 +1710,32 @@ async function openGreenSlopeModal() {
 
   const avgSlope = (totalSlope / slopes.arrows.length).toFixed(1);
   const avgBearing = Math.round(((Math.atan2(sumVx, sumVy) * 180.0 / Math.PI) + 360) % 360);
-  let dirName = "Sud";
-  if (avgBearing >= 337.5 || avgBearing < 22.5) dirName = "Nord ⬆";
-  else if (avgBearing < 67.5) dirName = "Nord-Est ↗";
-  else if (avgBearing < 112.5) dirName = "Est ➔";
-  else if (avgBearing < 157.5) dirName = "Sud-Est ↘";
-  else if (avgBearing < 202.5) dirName = "Sud ⬇";
-  else if (avgBearing < 247.5) dirName = "Sud-Oest ↙";
-  else if (avgBearing < 292.5) dirName = "Oest ⬅";
-  else dirName = "Nord-Oest ↖";
 
-  summaryVal.textContent = `${avgSlope}% cap a ${dirName} (${avgBearing}°)`;
+  // Càlcul relatiu de caiguda respecte a la visió d'entrada del cop
+  const relDiff = ((avgBearing - flightBearing + 360) % 360);
+  let relativeDirectionText = "";
+  let breakTip = "";
+
+  if (relDiff >= 25 && relDiff <= 155) {
+    relativeDirectionText = "cap a la DRETA ➔";
+    breakTip = "👉 Caiguda d'esquerra a DRETA (la bola trencarà a la dreta)";
+  } else if (relDiff >= 205 && relDiff <= 335) {
+    relativeDirectionText = "cap a l'ESQUERRA ⬅";
+    breakTip = "👈 Caiguda de dreta a ESQUERRA (la bola trencarà a l'esquerra)";
+  } else if (relDiff > 335 || relDiff < 25) {
+    relativeDirectionText = "cap al FONS ⬇";
+    breakTip = "⬇ Green en BAIXADA (favorable, la bola correrà molt)";
+  } else {
+    relativeDirectionText = "cap a TU ⬆";
+    breakTip = "⬆ Green en PUJADA (contra-pendent, frena la bola)";
+  }
+
+  summaryVal.textContent = `${avgSlope}% ${relativeDirectionText}`;
 
   // Càlcul de l'efecte relatiu de la caiguda respecte a la trajectòria del cop
   const shotEntryVal = document.getElementById("gsShotEntryVal");
   if (shotEntryVal) {
-    const relDiff = ((avgBearing - flightBearing + 360) % 360);
-    let breakTip = "";
-    if (relDiff >= 25 && relDiff <= 155) {
-      breakTip = "· Caiguda d'esquerra a dreta ➔";
-    } else if (relDiff >= 205 && relDiff <= 335) {
-      breakTip = "· Caiguda de dreta a esquerra ⬅";
-    } else if (relDiff > 335 || relDiff < 25) {
-      breakTip = "· Green en baixada ⬇ (ràpid)";
-    } else {
-      breakTip = "· Green en pujada ⬆ (frena)";
-    }
-
-    shotEntryVal.innerHTML = `Ve pel <strong>${originCard}</strong> (${flightBearing}°) cap a la bandera <br><span style="color:#facc15;font-weight:700;">${breakTip}</span>`;
+    shotEntryVal.innerHTML = `Entrada: <strong>des de baix cap a la bandera</strong> (tir a ${flightBearing}°)<br><span style="color:#facc15;font-weight:700;">${breakTip}</span>`;
   }
 }
 
