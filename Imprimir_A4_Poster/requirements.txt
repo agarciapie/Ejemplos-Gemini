@@ -1,0 +1,2 @@
+# Dependències per a FotoPoster A4
+Pillow>=9.0.0
