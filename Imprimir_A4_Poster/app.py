@@ -40,7 +40,7 @@ class FotoPosterApp(tk.Tk):
 
         # Estat de l'aplicació
         self.processor: Optional[PosterProcessor] = None
-        self.config = PosterConfig()
+        self.poster_config = PosterConfig()
         self.current_preview_mode = "grid"  # "grid" o "single"
         self.current_single_page = 0
         self.rendered_tiles: List[Image.Image] = []
@@ -147,7 +147,7 @@ class FotoPosterApp(tk.Tk):
         help_menu.add_command(label="💡 Quant a FotoPoster A4", command=self.show_about)
         menubar.add_cascade(label="Ajuda", menu=help_menu)
 
-        self.config(menu=menubar)
+        self.configure(menu=menubar)
 
     def create_widgets(self):
         """Crea l'estructura visual principal: Panell de controls i Visualitzador."""
@@ -365,62 +365,62 @@ class FotoPosterApp(tk.Tk):
             rows = max(1, self.var_rows.get())
         except Exception:
             return
-        self.config.cols = cols
-        self.config.rows = rows
-        self.current_single_page = min(self.current_single_page, self.config.total_sheets - 1)
+        self.poster_config.cols = cols
+        self.poster_config.rows = rows
+        self.current_single_page = min(self.current_single_page, self.poster_config.total_sheets - 1)
         self.update_dimensions_label()
         self.schedule_update_preview()
 
     def on_color_change(self):
         mode = self.var_color.get()
         self.menu_color_var.set(mode)
-        self.config.color_mode = mode
+        self.poster_config.color_mode = mode
         self.schedule_update_preview()
 
     def on_orient_change(self):
         orient = self.var_orient.get()
         self.menu_orient_var.set(orient)
-        self.config.orientation = orient
+        self.poster_config.orientation = orient
         self.update_dimensions_label()
         self.schedule_update_preview()
 
     def on_fit_change(self, event=None):
         val = self.var_fit.get()
         if "omplir" in val.lower():
-            self.config.fit_mode = "fill"
+            self.poster_config.fit_mode = "fill"
         elif "estirar" in val.lower():
-            self.config.fit_mode = "stretch"
+            self.poster_config.fit_mode = "stretch"
         else:
-            self.config.fit_mode = "fit"
+            self.poster_config.fit_mode = "fit"
         self.schedule_update_preview()
 
     def on_option_change(self):
-        self.config.add_cut_marks = self.var_cut_marks.get()
-        self.config.add_page_numbers = self.var_page_nums.get()
+        self.poster_config.add_cut_marks = self.var_cut_marks.get()
+        self.poster_config.add_page_numbers = self.var_page_nums.get()
         self.schedule_update_preview()
 
     def on_overlap_change(self, event=None):
         val = self.var_overlap.get().replace("mm", "").strip()
         try:
-            self.config.margin_overlap_mm = float(val)
+            self.poster_config.margin_overlap_mm = float(val)
         except Exception:
-            self.config.margin_overlap_mm = 0.0
+            self.poster_config.margin_overlap_mm = 0.0
         self.schedule_update_preview()
 
     def on_dpi_change(self, event=None):
         val = self.var_dpi.get().replace("DPI", "").strip()
         try:
-            self.config.dpi = int(val)
+            self.poster_config.dpi = int(val)
         except Exception:
-            self.config.dpi = 300
+            self.poster_config.dpi = 300
 
     def update_dimensions_label(self):
         """Actualitza les etiquetes de nombre de fulls i dimensions en centímetres."""
-        total = self.config.total_sheets
-        self.lbl_total_sheets.config(text=f"Total: {total} full{'s' if total > 1 else ''} A4 ({self.config.cols} col × {self.config.rows} fil)")
+        total = self.poster_config.total_sheets
+        self.lbl_total_sheets.config(text=f"Total: {total} full{'s' if total > 1 else ''} A4 ({self.poster_config.cols} col × {self.poster_config.rows} fil)")
 
-        w_cm, h_cm = self.config.total_size_cm
-        orient_txt = "Vertical (Retrat)" if self.config.orientation == "portrait" else "Horitzontal (Apaïsat)"
+        w_cm, h_cm = self.poster_config.total_size_cm
+        orient_txt = "Vertical (Retrat)" if self.poster_config.orientation == "portrait" else "Horitzontal (Apaïsat)"
         self.lbl_dimensions.config(text=f"Mida pòster: {w_cm:.1f} × {h_cm:.1f} cm\nOrientació full: {orient_txt}")
 
         if self.current_preview_mode == "single":
@@ -430,7 +430,7 @@ class FotoPosterApp(tk.Tk):
         self.current_preview_mode = mode
         if mode == "single":
             self.single_nav_frame.pack(side=tk.RIGHT, padx=8)
-            self.lbl_single_page_info.config(text=f"Full {self.current_single_page + 1} de {self.config.total_sheets}")
+            self.lbl_single_page_info.config(text=f"Full {self.current_single_page + 1} de {self.poster_config.total_sheets}")
         else:
             self.single_nav_frame.pack_forget()
         self.schedule_update_preview()
@@ -442,7 +442,7 @@ class FotoPosterApp(tk.Tk):
             self.schedule_update_preview()
 
     def next_page(self):
-        if self.current_single_page < self.config.total_sheets - 1:
+        if self.current_single_page < self.poster_config.total_sheets - 1:
             self.current_single_page += 1
             self.update_dimensions_label()
             self.schedule_update_preview()
@@ -524,20 +524,20 @@ class FotoPosterApp(tk.Tk):
         try:
             if self.current_preview_mode == "grid":
                 # Vista de graella sencera (Mural complet)
-                preview_pil = self.processor.generate_preview_image(self.config, max_preview_dim=max(avail_w, avail_h))
+                preview_pil = self.processor.generate_preview_image(self.poster_config, max_preview_dim=max(avail_w, avail_h))
             else:
                 # Vista de full individual
                 # Generem a resolució moderada per a la previsualització
                 prev_cfg = PosterConfig(
-                    cols=self.config.cols,
-                    rows=self.config.rows,
-                    orientation=self.config.orientation,
-                    color_mode=self.config.color_mode,
-                    fit_mode=self.config.fit_mode,
+                    cols=self.poster_config.cols,
+                    rows=self.poster_config.rows,
+                    orientation=self.poster_config.orientation,
+                    color_mode=self.poster_config.color_mode,
+                    fit_mode=self.poster_config.fit_mode,
                     dpi=120,
-                    margin_overlap_mm=self.config.margin_overlap_mm,
-                    add_cut_marks=self.config.add_cut_marks,
-                    add_page_numbers=self.config.add_page_numbers
+                    margin_overlap_mm=self.poster_config.margin_overlap_mm,
+                    add_cut_marks=self.poster_config.add_cut_marks,
+                    add_page_numbers=self.poster_config.add_page_numbers
                 )
                 tiles = self.processor.generate_tiles(prev_cfg)
                 idx = min(self.current_single_page, len(tiles) - 1)
@@ -564,7 +564,7 @@ class FotoPosterApp(tk.Tk):
             self.preview_canvas.create_rectangle(x1 + 4, y1 + 4, x2 + 4, y2 + 4, fill="#0f172a", outline="")
             self.preview_canvas.create_image(cx, cy, image=self._preview_photo_ref)
 
-            status_msg = f"Graella: {self.config.cols} cols × {self.config.rows} files ({self.config.total_sheets} fulls A4) | Mode: {self.config.color_mode.capitalize()} | {self.config.orientation.capitalize()}"
+            status_msg = f"Graella: {self.poster_config.cols} cols × {self.poster_config.rows} files ({self.poster_config.total_sheets} fulls A4) | Mode: {self.poster_config.color_mode.capitalize()} | {self.poster_config.orientation.capitalize()}"
             self.status_bar.config(text=status_msg)
 
         except Exception as e:
@@ -605,14 +605,14 @@ class FotoPosterApp(tk.Tk):
         def task():
             try:
                 self.set_processing_state(True, "Generant fulls A4 a 300 DPI...")
-                total = self.config.total_sheets
+                total = self.poster_config.total_sheets
 
                 def progress(cur, tot):
                     pct = int((cur / tot) * 100)
                     self.prog_bar["value"] = pct
                     self.lbl_progress.config(text=f"Processant full {cur} de {tot} ({pct}%)...")
 
-                self.processor.export_pdf(output_path, self.config, progress_callback=progress)
+                self.processor.export_pdf(output_path, self.poster_config, progress_callback=progress)
 
                 self.set_processing_state(False)
                 resp = messagebox.askyesno(
@@ -633,7 +633,7 @@ class FotoPosterApp(tk.Tk):
             messagebox.showwarning("Atenció", "Primer cal carregar una imatge.")
             return
 
-        total = self.config.total_sheets
+        total = self.poster_config.total_sheets
         confirm = messagebox.askokcancel(
             "Confirmar impressió",
             f"Aquesta acció imprimirà {total} fulls A4 a la teva impressora predeterminada de Windows.\n\nVols continuar?"
@@ -651,7 +651,7 @@ class FotoPosterApp(tk.Tk):
                     self.prog_bar["value"] = pct
                     self.lbl_progress.config(text=f"Preparant pàgina {cur} de {tot}...")
 
-                self.processor.export_pdf(temp_pdf, self.config, progress_callback=progress)
+                self.processor.export_pdf(temp_pdf, self.poster_config, progress_callback=progress)
                 self.set_processing_state(False)
 
                 # Comanda d'impressió estàndard de Windows
@@ -682,7 +682,7 @@ class FotoPosterApp(tk.Tk):
                     self.prog_bar["value"] = pct
                     self.lbl_progress.config(text=f"Desant imatge {cur} de {tot}...")
 
-                paths = self.processor.export_images(folder, self.config, format="PNG", progress_callback=progress)
+                paths = self.processor.export_images(folder, self.poster_config, format="PNG", progress_callback=progress)
                 self.set_processing_state(False)
 
                 resp = messagebox.askyesno(
