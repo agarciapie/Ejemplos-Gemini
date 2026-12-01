@@ -18,7 +18,8 @@ const state = {
   editorClickMode: "tee", // 'tee' | 'green'
   targetPosition: null, // { lat, lng } del punter mòbil 🎯
   holesData: [], // Array d'objectes { number, par, tee: {lat,lng}, green: {lat,lng}, greenRadius, source }
-  osmCache: {}
+  osmCache: {},
+  scorecardEditMode: false
 };
 
 let map = null;
@@ -564,20 +565,85 @@ async function fetchCourseFromCloud(courseId) {
   }
 }
 
-// Guarda els canvis de l'usuari tant al navegador com al núvol
+// Guarda els canvis de l'usuari localment al seu navegador (segur, no sobreescriu Supabase)
 function saveCourseToLocalStorage(courseId, holes, showToast = true) {
   try {
-    // 1. Guardat local immediat (funciona sempre, fins i tot offline)
+    // 1. Guardat local immediat (funciona sempre, personal del jugador)
     localStorage.setItem(STORAGE_KEY_PREFIX + courseId, JSON.stringify(holes));
 
-    // 2. Guardat compartit al núvol (Supabase)
-    if (supabaseClient) {
-      saveCourseToCloud(courseId, holes, showToast);
-    } else if (showToast) {
-      showSaveToast(`✅ Canvis del camp desats correctament!`);
+    // 2. Notificació de guardat local segur
+    if (showToast) {
+      showSaveToast(`✅ Canvis desats localment al teu dispositiu!`);
     }
+    updateRestoreButtonVisibility();
   } catch (e) {
     console.error("Error desant a localStorage:", e);
+  }
+}
+
+// Publica les dades a Supabase només si s'introdueix el PIN d'administrador
+async function publishCourseToCloud() {
+  if (!supabaseClient) {
+    alert("⚠️ Supabase no està configurat o no està disponible.");
+    return;
+  }
+  if (!state.currentCourse || !state.holesData || state.holesData.length === 0) {
+    alert("⚠️ No hi ha dades de forats per publicar.");
+    return;
+  }
+
+  // 1. Petició de PIN d'administrador
+  const validPin = typeof ADMIN_PIN !== "undefined" ? ADMIN_PIN : "caddie2026";
+  const enteredPin = prompt("🔐 Introduïu el PIN d'administrador per publicar aquest camp a Supabase:");
+  if (enteredPin === null) return;
+
+  if (enteredPin.trim() !== validPin) {
+    alert("⛔ PIN d'administrador incorrecte. No s'ha publicat cap canvi al núvol.");
+    return;
+  }
+
+  // 2. Si el camp té dades oficials a courses.js, requerim confirmació explícita
+  const isOfficial = state.currentCourse.holes && state.currentCourse.holes.length > 0;
+  if (isOfficial) {
+    const confirmOverwrite = confirm(
+      `⚠️ ALERTA DE SEGURETAT:\n\nEl camp "${state.currentCourse.name}" té coordenades oficials verificades a la federació.\n\nEstàs segur que vols sobreescriure les dades al núvol per a TOTS els usuaris?`
+    );
+    if (!confirmOverwrite) return;
+  }
+
+  // 3. Desa a Supabase
+  await saveCourseToCloud(state.currentCourse.id, state.holesData, true);
+}
+
+// Restaura les coordenades oficials del camp esborrant l'edició local
+function restoreOfficialCourseData() {
+  if (!state.currentCourse) return;
+  const courseId = state.currentCourse.id;
+
+  const hasLocal = !!localStorage.getItem(STORAGE_KEY_PREFIX + courseId);
+  if (!hasLocal) {
+    showSaveToast("ℹ️ Ja estàs utilitzant les dades oficials del camp.");
+    return;
+  }
+
+  const ok = confirm(`Vols eliminar les edicions locals del camp "${state.currentCourse.name}" i recuperar les coordenades oficials?`);
+  if (!ok) return;
+
+  localStorage.removeItem(STORAGE_KEY_PREFIX + courseId);
+  showSaveToast(`🔄 S'han restaurat les coordenades oficials de ${state.currentCourse.name}!`);
+  loadCourse(courseId, false);
+}
+
+// Actualitza la visibilitat dels botons de restaurar oficial
+function updateRestoreButtonVisibility() {
+  const hasLocal = state.currentCourse && !!localStorage.getItem(STORAGE_KEY_PREFIX + state.currentCourse.id);
+  const btnQuick = document.getElementById("btnQuickRestore");
+  const btnRestPanel = document.getElementById("btnRestoreOfficial");
+  if (btnQuick) {
+    btnQuick.classList.toggle("hidden", !hasLocal);
+  }
+  if (btnRestPanel) {
+    btnRestPanel.classList.toggle("hidden", !hasLocal);
   }
 }
 
@@ -616,34 +682,34 @@ async function loadCourse(courseId, forceOSMSync = false) {
 
   const statusBadge = document.getElementById("osmStatusBadge");
 
-  // 1. Primer intentem carregar les coordenades compartides des del núvol (Supabase)
+  // 1. Comprovem si l'usuari té una còpia desada localment (memòria cau del seu dispositiu)
+  const savedLocal = !forceOSMSync ? getCourseFromLocalStorage(course.id) : null;
+
+  // 2. Comprovem si hi ha dades al núvol (Supabase)
   let cloudHoles = null;
   if (!forceOSMSync && supabaseClient) {
     cloudHoles = await fetchCourseFromCloud(course.id);
   }
 
-  // 2. Comprovem si l'usuari té una còpia desada localment (memòria cau del navegador)
-  const savedLocal = !forceOSMSync ? getCourseFromLocalStorage(course.id) : null;
-
-  if (cloudHoles) {
-    state.holesData = cloudHoles;
-    // Actualitzem la memòria cau local per si es queda sense cobertura al camp
-    try { localStorage.setItem(STORAGE_KEY_PREFIX + course.id, JSON.stringify(cloudHoles)); } catch (_) {}
-    statusBadge.textContent = "☁️ Núvol Compartit (Supabase)";
-    statusBadge.className = "osm-status-badge custom";
-  } else if (savedLocal && savedLocal.length > 0 && !savedLocal[0].unmapped) {
+  if (savedLocal && savedLocal.length > 0 && !savedLocal[0].unmapped) {
+    // Cas 1: L'usuari té edicions personals en aquest dispositiu
     state.holesData = savedLocal;
-    statusBadge.textContent = "✏️ Editat / Desat Localment";
+    statusBadge.textContent = "✏️ Editat (Local)";
     statusBadge.className = "osm-status-badge custom";
   } else if (course.holes && course.holes.length > 0 && !forceOSMSync) {
-    // 3. Si el camp ja porta coordenades reals d'OpenStreetMap o targeta verificada precarregades
+    // Cas 2: Dades oficials verificades a courses.js (Màxima prioritat per protegir camps federatius)
     state.holesData = JSON.parse(JSON.stringify(course.holes));
     statusBadge.textContent = course.osmVerified
-      ? `📡 OpenStreetMap (${course.holes.length} forats reals)`
+      ? `⭐ ${course.holes.length} Forats Verificats`
       : "✅ Coordenades Oficials Verificades";
     statusBadge.className = "osm-status-badge";
+  } else if (cloudHoles && cloudHoles.length > 0 && !cloudHoles[0].unmapped) {
+    // Cas 3: Camp no verificat a courses.js, però publicat per un admin a Supabase
+    state.holesData = cloudHoles;
+    statusBadge.textContent = "☁️ Comunitat (Supabase)";
+    statusBadge.className = "osm-status-badge custom";
   } else {
-    // 4. Consultem en directe l'API d'OpenStreetMap
+    // Cas 4: Consultem en directe l'API d'OpenStreetMap
     const osmResult = await fetchCourseHolesFromOSM(course);
     if (osmResult && osmResult.osmFoundCount > 0) {
       state.holesData = osmResult.holes;
@@ -654,14 +720,14 @@ async function loadCourse(courseId, forceOSMSync = false) {
       statusBadge.textContent = "✅ Coordenades Verificades";
       statusBadge.className = "osm-status-badge";
     } else {
-      // 5. Si aquest camp encara no té els forats dibuixats a OpenStreetMap:
-      // Centrem l'ortofoto satèl·lit sobre el camp sense obrir l'Editor automàticament.
+      // Cas 5: Si aquest camp encara no té forats a OSM ni a courses.js
       state.holesData = generateDefaultCourseLayout(course);
-      statusBadge.textContent = "🛰️ Sense forats a OSM · Prem «✏️ Editor» si vols marcar-los";
+      statusBadge.textContent = "🛰️ Sense forats a OSM · Prem «✏️ Editor» per marcar-los";
       statusBadge.className = "osm-status-badge custom";
     }
   }
 
+  updateRestoreButtonVisibility();
   renderTeeSelector();
   renderHoleNavigatorStrip();
   selectHole(1, true);
@@ -716,7 +782,11 @@ function selectHole(holeNumber, flyToHole = true) {
   // Actualitza textos de la interfície
   document.getElementById("holeNumberDisplay").textContent = hole.number;
   const hcpText = hole.hcp ? ` · Hcp ${hole.hcp}` : "";
-  const offText = hole.officialMeters ? ` · Targeta: ${hole.officialMeters}m` : "";
+  const curTeeMeta = state.currentCourse && state.currentCourse.teesAvailable
+    ? state.currentCourse.teesAvailable.find(t => t.id === state.selectedTeeId) || state.currentCourse.teesAvailable[0]
+    : { id: "main" };
+  const currentTeeDist = getHoleDistanceForTee(hole, curTeeMeta);
+  const offText = currentTeeDist ? ` · Targeta: ${currentTeeDist}m` : (hole.officialMeters ? ` · Targeta: ${hole.officialMeters}m` : "");
   document.getElementById("holeParDisplay").textContent = `Par ${hole.par || 3}${hcpText}${offText}`;
   document.getElementById("editorHoleNum").textContent = hole.number;
   document.getElementById("selectHolePar").value = String(hole.par || 3);
@@ -883,6 +953,15 @@ function updateHoleVisualization(animateCamera = false) {
   // 4. Calcula i mostra totes les distàncies en metres
   updateDistancesHUD(effectiveTee, state.targetPosition, greenCenter, greenRadius);
 
+  const curTeeMeta = state.currentCourse && state.currentCourse.teesAvailable
+    ? state.currentCourse.teesAvailable.find(t => t.id === state.selectedTeeId) || state.currentCourse.teesAvailable[0]
+    : { id: "main" };
+  const currentTeeDist = getHoleDistanceForTee(hole, curTeeMeta);
+  const offText = currentTeeDist ? ` · Targeta: ${currentTeeDist}m` : (hole.officialMeters ? ` · Targeta: ${hole.officialMeters}m` : "");
+  const hcpText = hole.hcp ? ` · Hcp ${hole.hcp}` : "";
+  const holeParDisp = document.getElementById("holeParDisplay");
+  if (holeParDisp) holeParDisp.textContent = `Par ${hole.par || 3}${hcpText}${offText}`;
+
   // 5. Dibuixa la vista general si estem en mode Camp
   updateCourseOverviewLayer();
 
@@ -915,10 +994,15 @@ function updateDOMMarkers(effectiveTee, greenCenter) {
       const lngLat = teeMarker.getLngLat();
       const hole = getCurrentHole();
       hole.tee = { lat: lngLat.lat, lng: lngLat.lng };
+      syncHoleDistancesFromMap(hole);
       updateHoleVisualization(false);
     });
 
     teeMarker.on("dragend", () => {
+      const curH = getCurrentHole();
+      if (curH && curH.tee && curH.green) {
+        syncHoleDistancesFromMap(curH);
+      }
       saveCourseToLocalStorage(state.currentCourse.id, state.holesData);
       markAsCustomEdited();
     });
@@ -942,10 +1026,22 @@ function updateDOMMarkers(effectiveTee, greenCenter) {
       const lngLat = greenMarker.getLngLat();
       const hole = getCurrentHole();
       hole.green = { lat: lngLat.lat, lng: lngLat.lng };
+      syncHoleDistancesFromMap(hole);
       updateHoleVisualization(false);
     });
 
     greenMarker.on("dragend", () => {
+      const curH = getCurrentHole();
+      if (curH && curH.tee && curH.green) {
+        syncHoleDistancesFromMap(curH);
+      }
+      if (state.holesData && state.holesData.length > 9 && curH) {
+        const pairedNumber = curH.number <= 9 ? curH.number + 9 : curH.number - 9;
+        const pairedHole = state.holesData.find(h => h.number === pairedNumber);
+        if (pairedHole && pairedHole.tee && pairedHole.green) {
+          pairedHole.officialMeters = Math.round(GeoUtils.distanceMeters(pairedHole.tee, pairedHole.green));
+        }
+      }
       saveCourseToLocalStorage(state.currentCourse.id, state.holesData);
       markAsCustomEdited();
     });
@@ -1132,6 +1228,7 @@ function applyEditorClick(clickedPt) {
     // Recalculem el punter al mig del nou forat
     state.targetPosition = GeoUtils.interpolate(hole.tee, hole.green, 0.55);
     setEditorClickMode("tee");
+    syncHoleDistancesFromMap(hole);
   }
 
   saveCourseToLocalStorage(state.currentCourse.id, state.holesData);
@@ -1147,12 +1244,11 @@ function setEditorClickMode(mode) {
 
 function markAsCustomEdited() {
   const statusBadge = document.getElementById("osmStatusBadge");
-  if (supabaseClient) {
-    statusBadge.textContent = "☁️ Desat al Núvol (Supabase)";
-  } else {
-    statusBadge.textContent = "✏️ Editat i Desat (Local)";
+  if (statusBadge) {
+    statusBadge.textContent = "✏️ Editat (Local)";
+    statusBadge.className = "osm-status-badge custom";
   }
-  statusBadge.className = "osm-status-badge custom";
+  updateRestoreButtonVisibility();
 }
 
 // ==========================================
@@ -1204,7 +1300,7 @@ function renderCourseModalList() {
     const savedLocal = getCourseFromLocalStorage(course.id);
     const hasSavedLocal = !!(savedLocal && savedLocal.length > 0 && !savedLocal[0].unmapped);
     const statusText = hasSavedLocal
-      ? "✏️ Personalitzat"
+      ? "✏️ Editat (Local)"
       : (course.holes && course.holes.length > 0)
       ? `⭐ ${course.holes.length} Forats Verificats`
       : "🛰️ Satèl·lit Lliure (Sense OSM)";
@@ -1377,6 +1473,15 @@ function setupUIEvents() {
     document.getElementById("fileImportInput").click();
   });
 
+  const btnRestOff = document.getElementById("btnRestoreOfficial");
+  if (btnRestOff) btnRestOff.addEventListener("click", restoreOfficialCourseData);
+
+  const btnQuickRest = document.getElementById("btnQuickRestore");
+  if (btnQuickRest) btnQuickRest.addEventListener("click", restoreOfficialCourseData);
+
+  const btnPubCloud = document.getElementById("btnPublishCloud");
+  if (btnPubCloud) btnPubCloud.addEventListener("click", publishCourseToCloud);
+
   
   // Modal de caigudes de green
   const btnOpenSlopesPill = document.getElementById("btnOpenGreenSlopes");
@@ -1409,7 +1514,59 @@ function setupUIEvents() {
   const btnCloseScorecard = document.getElementById("btnCloseScorecardModal");
   if (btnCloseScorecard) {
     btnCloseScorecard.addEventListener("click", () => {
+      state.scorecardEditMode = false;
       document.getElementById("scorecardModal").classList.add("hidden");
+    });
+  }
+
+  // Botons d'acció de la Targeta de distàncies (Scorecard)
+  const btnToggleEditSc = document.getElementById("btnToggleEditScorecard");
+  if (btnToggleEditSc) {
+    btnToggleEditSc.addEventListener("click", () => {
+      state.scorecardEditMode = true;
+      openScorecardModal();
+    });
+  }
+
+  const btnSaveSc = document.getElementById("btnSaveScorecardDistances");
+  if (btnSaveSc) btnSaveSc.addEventListener("click", saveScorecardDistances);
+
+  const btnSaveScBottom = document.getElementById("btnSaveScorecardBottom");
+  if (btnSaveScBottom) btnSaveScBottom.addEventListener("click", saveScorecardDistances);
+
+  const btnCancelSc = document.getElementById("btnCancelEditScorecard");
+  if (btnCancelSc) {
+    btnCancelSc.addEventListener("click", () => {
+      state.scorecardEditMode = false;
+      openScorecardModal();
+    });
+  }
+
+  const btnCancelScBottom = document.getElementById("btnCancelScorecardBottom");
+  if (btnCancelScBottom) {
+    btnCancelScBottom.addEventListener("click", () => {
+      state.scorecardEditMode = false;
+      openScorecardModal();
+    });
+  }
+
+  const btnToggleRound2 = document.getElementById("btnToggleSecondRound");
+  if (btnToggleRound2) {
+    btnToggleRound2.addEventListener("click", () => {
+      if (state.holesData && state.holesData.length === 9) {
+        enableSecondRoundForCourse();
+      } else {
+        removeSecondRoundForCourse();
+      }
+    });
+  }
+
+  const scTable = document.getElementById("scorecardTable");
+  if (scTable) {
+    scTable.addEventListener("input", (e) => {
+      if (e.target.classList.contains("sc-dist-input") || e.target.classList.contains("sc-input-par")) {
+        recalculateScorecardLiveTotals();
+      }
     });
   }
 
@@ -1602,62 +1759,78 @@ async function openGreenSlopeModal() {
   }
 
   // Renderitzem les 9 fletxes sobre el disc de green (centre = 140px, 1m ~= 16px)
-  // Càlcul de la posició i trajectòria d'arribada al Green
+  // Visió subjectiva des de la perspectiva del jugador:
+  // El punt d'entrada del cop es fixa SEMPRE a baix (6 hores, y=274) i la bola avança cap al centre (y=168).
+  // La superfície del green es rota de manera que el rumb del cop (flightBearing) queda orientat cap amunt.
   const flightBearing = teeBearing;
-  const teeAzimuth = (flightBearing + 180) % 360;
-  const teeAngleRad = (teeAzimuth * Math.PI) / 180.0;
+  const radFlight = (flightBearing * Math.PI) / 180.0;
+  const cosF = Math.cos(radFlight);
+  const sinF = Math.sin(radFlight);
 
-  const entryRadius = 136.0;
-  const targetRadius = 26.0;
-  const badgeRadius = 118.0;
-
-  const xEntry = Math.round(140 + entryRadius * Math.sin(teeAngleRad));
-  const yEntry = Math.round(140 - entryRadius * Math.cos(teeAngleRad));
-
-  const xTarget = Math.round(140 + targetRadius * Math.sin(teeAngleRad));
-  const yTarget = Math.round(140 - targetRadius * Math.cos(teeAngleRad));
-
-  const xBadge = Math.round(140 + badgeRadius * Math.sin(teeAngleRad));
-  const yBadge = Math.round(140 - badgeRadius * Math.cos(teeAngleRad));
-
+  // 1. Trajectòria fixa d'arribada: sempre des de baix (x=140, y=274) cap a la bandera (x=140, y=168)
   const trajectoryLine = document.getElementById("attackTrajectoryLine");
   const guideLine = document.getElementById("attackGuideLine");
   const ballOrigin = document.getElementById("attackBallOrigin");
   if (trajectoryLine && guideLine && ballOrigin) {
-    trajectoryLine.setAttribute("x1", xEntry);
-    trajectoryLine.setAttribute("y1", yEntry);
-    trajectoryLine.setAttribute("x2", xTarget);
-    trajectoryLine.setAttribute("y2", yTarget);
+    trajectoryLine.setAttribute("x1", 140);
+    trajectoryLine.setAttribute("y1", 274);
+    trajectoryLine.setAttribute("x2", 140);
+    trajectoryLine.setAttribute("y2", 168);
 
-    guideLine.setAttribute("x1", xEntry);
-    guideLine.setAttribute("y1", yEntry);
-    guideLine.setAttribute("x2", xTarget);
-    guideLine.setAttribute("y2", yTarget);
+    guideLine.setAttribute("x1", 140);
+    guideLine.setAttribute("y1", 274);
+    guideLine.setAttribute("x2", 140);
+    guideLine.setAttribute("y2", 168);
 
-    ballOrigin.setAttribute("cx", xEntry);
-    ballOrigin.setAttribute("cy", yEntry);
+    ballOrigin.setAttribute("cx", 140);
+    ballOrigin.setAttribute("cy", 274);
   }
 
+  // 2. Marcador d'entrada del cop: centrat a la part inferior
   const entryMarker = document.getElementById("teeEntryMarker");
   const entryArrow = document.getElementById("teeEntryArrow");
   if (entryMarker) {
-    entryMarker.style.left = `${xBadge}px`;
-    entryMarker.style.top = `${yBadge}px`;
+    entryMarker.style.left = "50%";
+    entryMarker.style.top = "";
+    entryMarker.style.bottom = "8px";
+    entryMarker.style.transform = "translateX(-50%)";
   }
   if (entryArrow) {
-    entryArrow.style.transform = `rotate(${flightBearing}deg)`;
+    entryArrow.textContent = "⬆";
+    entryArrow.style.transform = "rotate(0deg)";
   }
 
-  let originCard = "Sud";
-  if (teeAzimuth >= 337.5 || teeAzimuth < 22.5) originCard = "Nord";
-  else if (teeAzimuth < 67.5) originCard = "Nord-Est";
-  else if (teeAzimuth < 112.5) originCard = "Est";
-  else if (teeAzimuth < 157.5) originCard = "Sud-Est";
-  else if (teeAzimuth < 202.5) originCard = "Sud";
-  else if (teeAzimuth < 247.5) originCard = "Sud-Oest";
-  else if (teeAzimuth < 292.5) originCard = "Oest";
-  else originCard = "Nord-Oest";
+  // 3. Indicador de brúixola (Nord): agulla gran, 3D i clara que rota segons el Nord geogràfic real
+  const screenNorthBearing = Math.round(((0 - flightBearing) % 360 + 360) % 360);
+  const needleGroup = document.getElementById("compassNeedleGroup") || document.querySelector(".compass-n-arrow");
+  if (needleGroup) {
+    needleGroup.setAttribute("transform", `rotate(${screenNorthBearing} 30 30)`);
+    needleGroup.style.transform = `rotate(${screenNorthBearing}deg)`;
+    needleGroup.style.transformOrigin = "30px 30px";
+  }
 
+  // Etiqueta de text cardinal de la brúixola (indica cap a on queda el Nord a la pantalla)
+  const compassLabel = document.getElementById("compassBadgeLabel");
+  if (compassLabel) {
+    let arrowIcon = "⬆";
+    if (screenNorthBearing >= 337.5 || screenNorthBearing < 22.5) arrowIcon = "⬆";
+    else if (screenNorthBearing < 67.5) arrowIcon = "↗";
+    else if (screenNorthBearing < 112.5) arrowIcon = "➔";
+    else if (screenNorthBearing < 157.5) arrowIcon = "↘";
+    else if (screenNorthBearing < 202.5) arrowIcon = "⬇";
+    else if (screenNorthBearing < 247.5) arrowIcon = "↙";
+    else if (screenNorthBearing < 292.5) arrowIcon = "⬅";
+    else arrowIcon = "↖";
+
+    compassLabel.textContent = `Nord: ${arrowIcon} (${screenNorthBearing}°)`;
+  }
+
+  const compassBadge = document.querySelector(".north-compass-badge");
+  if (compassBadge) {
+    compassBadge.title = `Brúixola: L'agulla vermella amb la 'N' indica el Nord real (${screenNorthBearing}° respecte a la teva línia de tir).`;
+  }
+
+  // 4. Renderitzem les fletxes rotades respecte a la línia de tir del jugador
   const pxPerMeter = 16.0;
   arrowsContainer.innerHTML = "";
 
@@ -1671,10 +1844,19 @@ async function openGreenSlopeModal() {
     sumVx += Math.sin(rad);
     sumVy += Math.cos(rad);
 
+    // Rotació de coordenades mundials (dx=Est, dy=Nord) al sistema de referència del jugador:
+    // Eix X_jugador (Dreta/Esquerra), Eix Y_jugador (Davant/Darrere)
+    const xPlayer = arr.dx * cosF - arr.dy * sinF;
+    const yPlayer = arr.dx * sinF + arr.dy * cosF;
+
+    const leftPx = Math.round(140 + xPlayer * pxPerMeter);
+    const topPx = Math.round(140 - yPlayer * pxPerMeter);
+
+    // Angle relatiu de la fletxa en pantalla:
+    const screenArrowAngle = Math.round(((arr.bearing - flightBearing) % 360 + 360) % 360);
+
     const itemEl = document.createElement("div");
     itemEl.className = "slope-arrow-item";
-    const leftPx = 140 + arr.dx * pxPerMeter;
-    const topPx = 140 - arr.dy * pxPerMeter;
     itemEl.style.left = `${leftPx}px`;
     itemEl.style.top = `${topPx}px`;
 
@@ -1692,7 +1874,7 @@ async function openGreenSlopeModal() {
     }
 
     itemEl.innerHTML = `
-      <div class="arrow-svg-wrap" style="transform: rotate(${arr.bearing}deg);" title="Caiguda cap a ${arr.bearing}°">
+      <div class="arrow-svg-wrap" style="transform: rotate(${screenArrowAngle}deg);" title="Caiguda real a ${arr.bearing}° (en pantalla ${screenArrowAngle}°)">
         <svg viewBox="0 0 24 24" fill="${arrowColor}">
           <path d="M12 2L4.5 15h5v7h5v-7h5L12 2z"/>
         </svg>
@@ -1704,34 +1886,32 @@ async function openGreenSlopeModal() {
 
   const avgSlope = (totalSlope / slopes.arrows.length).toFixed(1);
   const avgBearing = Math.round(((Math.atan2(sumVx, sumVy) * 180.0 / Math.PI) + 360) % 360);
-  let dirName = "Sud";
-  if (avgBearing >= 337.5 || avgBearing < 22.5) dirName = "Nord ⬆";
-  else if (avgBearing < 67.5) dirName = "Nord-Est ↗";
-  else if (avgBearing < 112.5) dirName = "Est ➔";
-  else if (avgBearing < 157.5) dirName = "Sud-Est ↘";
-  else if (avgBearing < 202.5) dirName = "Sud ⬇";
-  else if (avgBearing < 247.5) dirName = "Sud-Oest ↙";
-  else if (avgBearing < 292.5) dirName = "Oest ⬅";
-  else dirName = "Nord-Oest ↖";
 
-  summaryVal.textContent = `${avgSlope}% cap a ${dirName} (${avgBearing}°)`;
+  // Càlcul relatiu de caiguda respecte a la visió d'entrada del cop
+  const relDiff = ((avgBearing - flightBearing + 360) % 360);
+  let relativeDirectionText = "";
+  let breakTip = "";
+
+  if (relDiff >= 25 && relDiff <= 155) {
+    relativeDirectionText = "cap a la DRETA ➔";
+    breakTip = "👉 Caiguda d'esquerra a DRETA (la bola trencarà a la dreta)";
+  } else if (relDiff >= 205 && relDiff <= 335) {
+    relativeDirectionText = "cap a l'ESQUERRA ⬅";
+    breakTip = "👈 Caiguda de dreta a ESQUERRA (la bola trencarà a l'esquerra)";
+  } else if (relDiff > 335 || relDiff < 25) {
+    relativeDirectionText = "cap al FONS ⬇";
+    breakTip = "⬇ Green en BAIXADA (favorable, la bola correrà molt)";
+  } else {
+    relativeDirectionText = "cap a TU ⬆";
+    breakTip = "⬆ Green en PUJADA (contra-pendent, frena la bola)";
+  }
+
+  summaryVal.textContent = `${avgSlope}% ${relativeDirectionText}`;
 
   // Càlcul de l'efecte relatiu de la caiguda respecte a la trajectòria del cop
   const shotEntryVal = document.getElementById("gsShotEntryVal");
   if (shotEntryVal) {
-    const relDiff = ((avgBearing - flightBearing + 360) % 360);
-    let breakTip = "";
-    if (relDiff >= 25 && relDiff <= 155) {
-      breakTip = "· Caiguda d'esquerra a dreta ➔";
-    } else if (relDiff >= 205 && relDiff <= 335) {
-      breakTip = "· Caiguda de dreta a esquerra ⬅";
-    } else if (relDiff > 335 || relDiff < 25) {
-      breakTip = "· Green en baixada ⬇ (ràpid)";
-    } else {
-      breakTip = "· Green en pujada ⬆ (frena)";
-    }
-
-    shotEntryVal.innerHTML = `Ve pel <strong>${originCard}</strong> (${flightBearing}°) cap a la bandera <br><span style="color:#facc15;font-weight:700;">${breakTip}</span>`;
+    shotEntryVal.innerHTML = `Entrada: <strong>des de baix cap a la bandera</strong> (tir a ${flightBearing}°)<br><span style="color:#facc15;font-weight:700;">${breakTip}</span>`;
   }
 }
 
@@ -1739,7 +1919,63 @@ async function openGreenSlopeModal() {
 // 10. TARGETA DE DISTÀNCIES I HÀNDICAPS (SCORECARD)
 // ==============================================================
 
+// Sincronitza la distància oficial i de cada barra de sortida quan es mou el Tee o Green al mapa
+function syncHoleDistancesFromMap(hole) {
+  if (!hole || !hole.tee || !hole.green || hole.unmapped) return;
+  const directMeters = Math.round(GeoUtils.distanceMeters(hole.tee, hole.green));
+  hole.officialMeters = directMeters;
+
+  if (!hole.teeDistances) hole.teeDistances = {};
+  const tees = (state.currentCourse && state.currentCourse.teesAvailable && state.currentCourse.teesAvailable.length > 0)
+    ? state.currentCourse.teesAvailable
+    : [{ id: "main", offsetMeters: 0 }];
+
+  tees.forEach(t => {
+    if (t.isEppa) {
+      if (!hole.eppaMeters) hole.eppaMeters = directMeters;
+      hole.teeDistances[t.id] = hole.eppaMeters;
+    } else if (t.offsetMeters) {
+      hole.teeDistances[t.id] = Math.max(10, Math.round(directMeters + t.offsetMeters));
+    } else {
+      hole.teeDistances[t.id] = directMeters;
+    }
+  });
+
+  // Si és un green compartit de 2a volta (ex: Forat 10 comparteix amb Forat 1)
+  let pairedNumber = null;
+  if (hole.number <= 9) {
+    pairedNumber = hole.number + 9;
+  } else if (hole.number > 9) {
+    pairedNumber = hole.sharedGreenWith || (hole.number - 9);
+  }
+
+  if (pairedNumber && state.holesData) {
+    const pairedHole = state.holesData.find(h => h.number === pairedNumber);
+    if (pairedHole && pairedHole.green) {
+      pairedHole.green = { lat: hole.green.lat, lng: hole.green.lng };
+      if (pairedHole.tee && !pairedHole.unmapped) {
+        const pairedDist = Math.round(GeoUtils.distanceMeters(pairedHole.tee, pairedHole.green));
+        pairedHole.officialMeters = pairedDist;
+        if (!pairedHole.teeDistances) pairedHole.teeDistances = {};
+        tees.forEach(t => {
+          if (t.isEppa) {
+            if (!pairedHole.eppaMeters) pairedHole.eppaMeters = pairedDist;
+            pairedHole.teeDistances[t.id] = pairedHole.eppaMeters;
+          } else if (t.offsetMeters) {
+            pairedHole.teeDistances[t.id] = Math.max(10, Math.round(pairedDist + t.offsetMeters));
+          } else {
+            pairedHole.teeDistances[t.id] = pairedDist;
+          }
+        });
+      }
+    }
+  }
+}
+
 function getHoleDistanceForTee(hole, tee) {
+  if (hole.teeDistances && hole.teeDistances[tee.id] != null) {
+    return hole.teeDistances[tee.id];
+  }
   if (tee.isEppa && hole.eppaMeters) {
     return hole.eppaMeters;
   }
@@ -1757,6 +1993,226 @@ function getHoleDistanceForTee(hole, tee) {
     return Math.round(raw);
   }
   return null;
+}
+
+// Activa la segona volta (forats 10-18) per a camps de 9 forats, compartint greens amb la 1a volta
+function enableSecondRoundForCourse() {
+  if (!state.currentCourse || !state.holesData || state.holesData.length === 0) return;
+
+  const currentCount = state.holesData.length;
+  if (currentCount >= 18) {
+    showSaveToast("Aquest camp ja té 18 forats configurats.");
+    return;
+  }
+
+  const baseHoles = state.holesData.slice(0, 9);
+  const newHoles = [...state.holesData];
+
+  for (let i = currentCount + 1; i <= 18; i++) {
+    const baseIndex = (i - 1) % baseHoles.length;
+    const baseH = baseHoles[baseIndex];
+
+    let teePos = { ...baseH.tee };
+    if (baseH.tee && baseH.green) {
+      const bearingGreenToTee = GeoUtils.bearingDegrees(baseH.green, baseH.tee);
+      teePos = GeoUtils.destinationPoint(baseH.green, baseH.officialMeters || 65, bearingGreenToTee);
+    }
+
+    newHoles.push({
+      number: i,
+      par: baseH.par || 3,
+      hcp: baseH.hcp != null ? (baseH.hcp % 2 === 0 ? baseH.hcp : baseH.hcp + 1) : i,
+      officialMeters: baseH.officialMeters || 65,
+      eppaMeters: baseH.eppaMeters || null,
+      teeDistances: baseH.teeDistances ? { ...baseH.teeDistances } : null,
+      tee: teePos,
+      green: { ...baseH.green },
+      greenRadius: baseH.greenRadius || 8,
+      greenSlopes: baseH.greenSlopes ? JSON.parse(JSON.stringify(baseH.greenSlopes)) : null,
+      sharedGreenWith: baseH.number,
+      description: `Forat ${i} (2a Volta · Green compartit amb Forat ${baseH.number})`
+    });
+  }
+
+  state.holesData = newHoles;
+  state.currentCourse.holesCount = 18;
+
+  renderHoleNavigatorStrip();
+  saveCourseToLocalStorage(state.currentCourse.id, state.holesData, false);
+  showSaveToast("🔄 2a Volta activada! Ara pots personalitzar les distàncies dels forats 10-18.");
+
+  state.scorecardEditMode = true;
+  openScorecardModal();
+}
+
+function removeSecondRoundForCourse() {
+  if (!state.currentCourse || !state.holesData || state.holesData.length <= 9) return;
+  state.holesData = state.holesData.slice(0, 9);
+  state.currentCourse.holesCount = 9;
+  if (state.currentHoleNumber > 9) {
+    selectHole(1, true);
+  }
+  renderHoleNavigatorStrip();
+  saveCourseToLocalStorage(state.currentCourse.id, state.holesData, false);
+  showSaveToast("✂️ S'ha tornat a la configuració original de 9 forats.");
+  state.scorecardEditMode = false;
+  openScorecardModal();
+}
+
+// Desar canvis de distàncies fets a la targeta i moure els tees al mapa
+function saveScorecardDistances() {
+  const distInputs = document.querySelectorAll(".sc-dist-input");
+  const hcpInputs = document.querySelectorAll(".sc-input-hcp");
+  const parInputs = document.querySelectorAll(".sc-input-par");
+
+  let modifiedCount = 0;
+
+  // 1. Guardem HCP i Par
+  hcpInputs.forEach(input => {
+    const num = parseInt(input.dataset.hole, 10);
+    const val = parseInt(input.value, 10);
+    const hole = state.holesData.find(h => h.number === num);
+    if (hole && !isNaN(val) && val >= 1 && val <= 18) {
+      hole.hcp = val;
+    }
+  });
+
+  parInputs.forEach(select => {
+    const num = parseInt(select.dataset.hole, 10);
+    const val = parseInt(select.value, 10);
+    const hole = state.holesData.find(h => h.number === num);
+    if (hole && !isNaN(val)) {
+      hole.par = val;
+    }
+  });
+
+  // 2. Guardem distàncies i movem el Tee de sortida al mapa
+  distInputs.forEach(input => {
+    const holeNum = parseInt(input.dataset.hole, 10);
+    const teeId = input.dataset.teeId;
+    const newDist = parseInt(input.value, 10);
+
+    if (isNaN(newDist) || newDist <= 0) return;
+
+    const hole = state.holesData.find(h => h.number === holeNum);
+    if (!hole) return;
+
+    if (!hole.teeDistances) hole.teeDistances = {};
+    hole.teeDistances[teeId] = newDist;
+
+    const courseTees = (state.currentCourse && state.currentCourse.teesAvailable && state.currentCourse.teesAvailable.length > 0)
+      ? state.currentCourse.teesAvailable
+      : [{ id: "main", offsetMeters: 0 }];
+    const mainTeeId = courseTees[0].id;
+    const isMainTee = teeId === mainTeeId || teeId === "main";
+    const isEppa = teeId === "eppa";
+
+    if (isMainTee) {
+      if (isMainTee) hole.officialMeters = newDist;
+    }
+    if (isEppa) {
+      hole.eppaMeters = newDist;
+    }
+
+
+    if (isEppa) {
+      hole.eppaMeters = newDist;
+    } else {
+      if (isMainTee) hole.officialMeters = newDist;
+    }
+
+    // Movem el punt físic del Tee sobre el mapa a la nova distància
+    if (isMainTee && hole.green) {
+      let bearingGreenToTee = 180;
+      if (hole.tee && hole.green && (hole.tee.lat !== hole.green.lat || hole.tee.lng !== hole.green.lng)) {
+        bearingGreenToTee = GeoUtils.bearingDegrees(hole.green, hole.tee);
+      } else if (hole.number > 9) {
+        const baseH = state.holesData.find(h => h.number === (hole.number - 9));
+        if (baseH && baseH.tee && baseH.green) {
+          bearingGreenToTee = GeoUtils.bearingDegrees(baseH.green, baseH.tee);
+        }
+      }
+
+      const projectedTee = GeoUtils.destinationPoint(hole.green, newDist, bearingGreenToTee);
+      hole.tee = { lat: projectedTee.lat, lng: projectedTee.lng };
+      hole.unmapped = false;
+      modifiedCount++;
+    }
+  });
+
+  // 3. Persistència al LocalStorage i Supabase
+  saveCourseToLocalStorage(state.currentCourse.id, state.holesData, true);
+
+  // 4. Actualitzem la visualització del mapa i HUD
+  updateHoleVisualization(false);
+  const curHole = getCurrentHole();
+  if (curHole) {
+    const hcpText = curHole.hcp ? ` · Hcp ${curHole.hcp}` : "";
+    const offText = curHole.officialMeters ? ` · Targeta: ${curHole.officialMeters}m` : "";
+    document.getElementById("holeParDisplay").textContent = `Par ${curHole.par || 3}${hcpText}${offText}`;
+  }
+
+  // 5. Sortim de mode edició i refresquem la targeta
+  state.scorecardEditMode = false;
+  openScorecardModal();
+
+  showSaveToast(`✅ ${modifiedCount} distàncies actualitzades a la targeta i al mapa!`);
+}
+
+// Recalcula subtotals i total en temps real mentre l'usuari escriu números als inputs
+function recalculateScorecardLiveTotals() {
+  const tees = state.currentCourse.teesAvailable && state.currentCourse.teesAvailable.length > 0
+    ? state.currentCourse.teesAvailable
+    : [{ id: "main", name: "Sortida" }];
+
+  let v1Par = 0;
+  let v2Par = 0;
+  let totalPar = 0;
+  const v1Dists = {};
+  const v2Dists = {};
+  const totalDists = {};
+  tees.forEach(t => {
+    v1Dists[t.id] = 0;
+    v2Dists[t.id] = 0;
+    totalDists[t.id] = 0;
+  });
+
+  const parInputs = document.querySelectorAll(".sc-input-par");
+  parInputs.forEach(select => {
+    const hNum = parseInt(select.dataset.hole, 10);
+    const p = parseInt(select.value, 10) || 3;
+    totalPar += p;
+    if (hNum <= 9) v1Par += p;
+    else v2Par += p;
+  });
+
+  const distInputs = document.querySelectorAll(".sc-dist-input");
+  distInputs.forEach(input => {
+    const hNum = parseInt(input.dataset.hole, 10);
+    const teeId = input.dataset.teeId;
+    const d = parseInt(input.value, 10) || 0;
+    if (teeId && totalDists[teeId] !== undefined) {
+      totalDists[teeId] += d;
+      if (hNum <= 9) v1Dists[teeId] += d;
+      else v2Dists[teeId] += d;
+    }
+  });
+
+  const sub1ParCell = document.querySelector(".sc-subtotal-v1-par");
+  if (sub1ParCell) sub1ParCell.textContent = v1Par;
+  const sub2ParCell = document.querySelector(".sc-subtotal-v2-par");
+  if (sub2ParCell) sub2ParCell.textContent = v2Par;
+  const totalParCell = document.querySelector(".sc-total-par");
+  if (totalParCell) totalParCell.textContent = totalPar;
+
+  tees.forEach(t => {
+    const sub1DistCell = document.querySelector(`.sc-subtotal-v1-dist-${t.id}`);
+    if (sub1DistCell) sub1DistCell.textContent = `${v1Dists[t.id]}m`;
+    const sub2DistCell = document.querySelector(`.sc-subtotal-v2-dist-${t.id}`);
+    if (sub2DistCell) sub2DistCell.textContent = `${v2Dists[t.id]}m`;
+    const totalDistCell = document.querySelector(`.sc-total-dist-${t.id}`);
+    if (totalDistCell) totalDistCell.textContent = `${totalDists[t.id]}m`;
+  });
 }
 
 function openScorecardModal() {
@@ -1777,6 +2233,52 @@ function openScorecardModal() {
     : [{ id: "main", name: "Sortida", color: "#38bdf8", offsetMeters: 0 }];
 
   titleEl.textContent = course.name;
+
+  // Botons d'acció de la capçalera
+  const btnEdit = document.getElementById("btnToggleEditScorecard");
+  const btnSave = document.getElementById("btnSaveScorecardDistances");
+  const btnCancel = document.getElementById("btnCancelEditScorecard");
+  const btnRound2 = document.getElementById("btnToggleSecondRound");
+  const editBar = document.getElementById("scEditBar");
+  const noteText = document.getElementById("scNoteText");
+
+  if (btnEdit && btnSave && btnCancel) {
+    if (state.scorecardEditMode) {
+      btnEdit.classList.add("hidden");
+      btnSave.classList.remove("hidden");
+      btnCancel.classList.remove("hidden");
+      if (editBar) editBar.classList.remove("hidden");
+      if (noteText) noteText.textContent = "* Canvia qualsevol distància. En prémer «Desar», el tee al mapa es posicionarà a la nova mida.";
+    } else {
+      btnEdit.classList.remove("hidden");
+      btnSave.classList.add("hidden");
+      btnCancel.classList.add("hidden");
+      if (editBar) editBar.classList.add("hidden");
+      if (noteText) noteText.textContent = "* Fes clic a qualsevol forat per seleccionar-lo directament al mapa.";
+    }
+  }
+
+  // Gestió del botó de 2a volta (per a camps de 9 forats)
+  if (btnRound2) {
+    if (holes.length === 9) {
+      btnRound2.classList.remove("hidden");
+      btnRound2.textContent = "🔄 2a Volta (18 Forats)";
+      btnRound2.title = "Activa els forats 10 a 18 compartint greens amb la 1a volta";
+      btnRound2.onclick = enableSecondRoundForCourse;
+    } else if (holes.length === 18 && (course.holesCount === 9 || (holes[9] && holes[9].sharedGreenWith))) {
+      btnRound2.classList.remove("hidden");
+      btnRound2.textContent = "✂️ Tornar a 9 Forats";
+      btnRound2.title = "Torna a la configuració bàsica de 9 forats";
+      btnRound2.onclick = removeSecondRoundForCourse;
+    } else {
+      btnRound2.classList.add("hidden");
+    }
+  }
+
+  const table = document.getElementById("scorecardTable");
+  if (table) {
+    table.classList.toggle("edit-mode", !!state.scorecardEditMode);
+  }
 
   // Càlcul de totals
   let totalPar = 0;
@@ -1817,7 +2319,7 @@ function openScorecardModal() {
 
   // 1. CAPÇALERA DE LA TAULA
   let thHtml = `<tr>
-    <th style="width: 55px;">Forat</th>
+    <th style="width: 65px;">Forat</th>
     <th style="width: 50px;">Hcp</th>
     <th style="width: 50px;">Par</th>`;
 
@@ -1843,7 +2345,15 @@ function openScorecardModal() {
     const isCurrent = h.number === state.currentHoleNumber;
     const tr = document.createElement("tr");
     tr.className = "sc-hole-row" + (isCurrent ? " current-hole" : "");
-    tr.title = `Fes clic per anar al Forat ${h.number}`;
+
+    // Si estem en mode normal, fer clic a la fila selecciona el forat al mapa
+    if (!state.scorecardEditMode) {
+      tr.title = `Fes clic per anar al Forat ${h.number}`;
+      tr.addEventListener("click", () => {
+        selectHole(h.number, true);
+        modal.classList.add("hidden");
+      });
+    }
 
     const parVal = h.par || 3;
     let hcpClass = "sc-hcp-badge";
@@ -1852,19 +2362,51 @@ function openScorecardModal() {
       else if (h.hcp >= 15) hcpClass += " sc-hcp-easy";
     }
 
+    // Identificació de greens compartits (segona volta en camps de 9 forats)
+    let sharedBadge = "";
+    if (h.number > 9) {
+      const pairedNum = h.sharedGreenWith || (h.number - 9);
+      sharedBadge = `<span class="sc-shared-tag" title="Green compartit amb el Forat ${pairedNum}">⛳ G${pairedNum}</span>`;
+    }
+
+    // Contingut Forat, HCP i Par
+    let hcpCellContent = `<span class="${hcpClass}">${h.hcp != null ? h.hcp : '-'}</span>`;
+    let parCellContent = `${parVal}`;
+
+    if (state.scorecardEditMode) {
+      hcpCellContent = `<input type="number" class="sc-input-mini sc-input-hcp" data-hole="${h.number}" value="${h.hcp != null ? h.hcp : ''}" min="1" max="18" style="width:38px;" />`;
+      parCellContent = `<select class="sc-input-mini sc-input-par" data-hole="${h.number}">
+        <option value="3" ${parVal===3?'selected':''}>3</option>
+        <option value="4" ${parVal===4?'selected':''}>4</option>
+        <option value="5" ${parVal===5?'selected':''}>5</option>
+      </select>`;
+    }
+
     let rowHtml = `
       <td class="sc-hole-num">
         ${isCurrent ? '<span class="sc-current-indicator">⛳</span>' : ''}
         <b>${h.number}</b>
+        ${sharedBadge}
       </td>
-      <td class="sc-hcp-cell"><span class="${hcpClass}">${h.hcp != null ? h.hcp : '-'}</span></td>
-      <td class="sc-par-cell">${parVal}</td>
+      <td class="sc-hcp-cell">${hcpCellContent}</td>
+      <td class="sc-par-cell">${parCellContent}</td>
     `;
 
     tees.forEach(t => {
       const d = getHoleDistanceForTee(h, t);
       const isCurTee = t.id === state.selectedTeeId;
-      rowHtml += `<td class="sc-dist-cell" style="${isCurTee ? 'color:#38bdf8;font-weight:800;background:rgba(56,189,248,0.06);' : 'color:#94a3b8;'}">${d != null ? d + 'm' : '--'}</td>`;
+
+      if (state.scorecardEditMode) {
+        rowHtml += `
+          <td class="sc-dist-cell">
+            <div class="sc-input-dist-wrap">
+              <input type="number" class="sc-dist-input" data-hole="${h.number}" data-tee-id="${t.id}" value="${d != null ? d : ''}" min="15" max="650" placeholder="m" />
+              <span class="sc-dist-unit">m</span>
+            </div>
+          </td>`;
+      } else {
+        rowHtml += `<td class="sc-dist-cell" style="${isCurTee ? 'color:#38bdf8;font-weight:800;background:rgba(56,189,248,0.06);' : 'color:#94a3b8;'}">${d != null ? d + 'm' : '--'}</td>`;
+      }
 
       if (h.number <= 9) {
         if (d != null) v1Dists[t.id] += d;
@@ -1880,20 +2422,16 @@ function openScorecardModal() {
     }
 
     tr.innerHTML = rowHtml;
-    tr.addEventListener("click", () => {
-      selectHole(h.number, true);
-      modal.classList.add("hidden");
-    });
     tbody.appendChild(tr);
 
     // Subtotal 1a Volta (OUT) després del forat 9 si n'hi ha més de 9
     if (h.number === 9 && holes.length > 9) {
       const sub1 = document.createElement("tr");
       sub1.className = "sc-subtotal-row";
-      let subHtml = `<td><b>1a V.</b></td><td>OUT</td><td><b>${v1Par}</b></td>`;
+      let subHtml = `<td><b>1a V.</b></td><td>OUT</td><td class="sc-subtotal-v1-par"><b>${v1Par}</b></td>`;
       tees.forEach(t => {
         const isCur = t.id === state.selectedTeeId;
-        subHtml += `<td style="${isCur ? 'font-weight:800;' : ''}">${v1Dists[t.id]}m</td>`;
+        subHtml += `<td class="sc-subtotal-v1-dist-${t.id}" style="${isCur ? 'font-weight:800;' : ''}">${v1Dists[t.id]}m</td>`;
       });
       sub1.innerHTML = subHtml;
       tbody.appendChild(sub1);
@@ -1904,10 +2442,10 @@ function openScorecardModal() {
   if (holes.length >= 18) {
     const sub2 = document.createElement("tr");
     sub2.className = "sc-subtotal-row";
-    let subHtml = `<td><b>2a V.</b></td><td>IN</td><td><b>${v2Par}</b></td>`;
+    let subHtml = `<td><b>2a V.</b></td><td>IN</td><td class="sc-subtotal-v2-par"><b>${v2Par}</b></td>`;
     tees.forEach(t => {
       const isCur = t.id === state.selectedTeeId;
-      subHtml += `<td style="${isCur ? 'font-weight:800;' : ''}">${v2Dists[t.id]}m</td>`;
+      subHtml += `<td class="sc-subtotal-v2-dist-${t.id}" style="${isCur ? 'font-weight:800;' : ''}">${v2Dists[t.id]}m</td>`;
     });
     sub2.innerHTML = subHtml;
     tbody.appendChild(sub2);
@@ -1917,11 +2455,11 @@ function openScorecardModal() {
   let tfootHtml = `<tr class="sc-total-row">
     <td><b>TOTAL</b></td>
     <td>-</td>
-    <td><b>${totalPar}</b></td>`;
+    <td class="sc-total-par"><b>${totalPar}</b></td>`;
 
   tees.forEach(t => {
     const isCur = t.id === state.selectedTeeId;
-    tfootHtml += `<td style="${isCur ? 'color:#10b981;font-weight:900;' : ''}"><b>${teeDistTotals[t.id]}m</b></td>`;
+    tfootHtml += `<td class="sc-total-dist-${t.id}" style="${isCur ? 'color:#10b981;font-weight:900;' : ''}"><b>${teeDistTotals[t.id]}m</b></td>`;
   });
   tfootHtml += `</tr>`;
   tfoot.innerHTML = tfootHtml;

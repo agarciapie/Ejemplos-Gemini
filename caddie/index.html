@@ -53,7 +53,15 @@
      - Ressaltat visual del forat en joc actual (⛳) i xips de color per dificultat.
      - Navegació interactiva: fer clic a qualsevol fila porta directament a aquell
        forat sobre el mapa satèl·lit.
-     - Estadístiques clau: mitjana de metres, forat més llarg, més curt i més exigent.
+     - Mode Edició de la targeta (✏️ Modificar distàncies): permet canviar directament
+        les distàncies i hàndicaps de cada forat; en desar, mou automàticament el Tee de
+        sortida sobre el mapa satèl·lit a la distància exacta del green.
+      - Suport per a camps de 9 forats amb 2a volta (🔄 2a Volta 18 forats): comparteixen
+        green amb la 1a volta (indicador ⛳ G1..G9) però permeten tees i distàncies
+        diferents per a la segona volta, sincronitzats tant a la targeta com al mapa.
+      - Sincronització bidireccional mapa-targeta: si s'arrossega el tee o green al mapa,
+        la targeta s'actualitza; si s'edita la targeta, el tee es reubica al mapa.
+      - Estadístiques clau: mitjana de metres, forat més llarg, més curt i més exigent.
 
   6. SELECCIÓ DE TEES OFICIALS:
      - Permet alternar entre barres oficials (ex: Competició/FCPP, Curta/EPPA, Social/Groga).
@@ -89,7 +97,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=4.0" />
+  <link rel="stylesheet" href="styles.css?v=4.2" />
 </head>
 <body>
   <div id="app">
@@ -133,6 +141,7 @@
             📋 <span class="hide-xs">Targeta</span>
           </button>
           <span class="osm-status-badge" id="osmStatusBadge" title="Origen de les coordenades">📡 OSM / Verificat</span>
+          <button id="btnQuickRestore" class="quick-restore-btn hidden" title="Restaurar coordenades oficials d'aquest camp">🔄 Restaurar Oficial</button>
         </div>
       </div>
 
@@ -214,6 +223,12 @@
           </button>
           <button id="btnImportJSON" class="secondary-action-btn" title="Carregar un fitxer JSON de camp">
             📂 Importar
+          </button>
+          <button id="btnRestoreOfficial" class="secondary-action-btn btn-restore-danger hidden" title="Esborra les teves edicions locals i recupera els forats oficials">
+            🔄 Restaurar Oficial
+          </button>
+          <button id="btnPublishCloud" class="secondary-action-btn btn-publish-cloud" title="Publicar aquestes dades a Supabase perquè les vegi tothom (Requereix PIN d'administrador)">
+            ☁️ Publicar al Núvol (Admin)
           </button>
           <input type="file" id="fileImportInput" accept=".json" style="display:none" />
         </div>
@@ -420,6 +435,20 @@
             <p class="sc-subtitle" id="scCourseSubtitle">
               18 forats · Par 54 · 1.590 m
             </p>
+            <div class="sc-header-actions">
+              <button id="btnToggleEditScorecard" class="sc-action-btn edit" title="Modificar distàncies dels forats">
+                ✏️ Modificar distàncies
+              </button>
+              <button id="btnToggleSecondRound" class="sc-action-btn round2 hidden" title="Activar 2a Volta de 9 forats (Greens compartits)">
+                🔄 2a Volta (18 Forats)
+              </button>
+              <button id="btnSaveScorecardDistances" class="sc-action-btn save hidden" title="Desar canvis i aplicar al mapa">
+                💾 Desar canvis
+              </button>
+              <button id="btnCancelEditScorecard" class="sc-action-btn cancel hidden" title="Cancel·lar edició">
+                ✕ Cancel·lar
+              </button>
+            </div>
           </div>
           <button id="btnCloseScorecardModal" class="modal-close-btn" title="Tancar">✕</button>
         </div>
@@ -435,8 +464,15 @@
 
         <!-- RESUM ESTADÍSTIC AL PEU -->
         <div class="sc-modal-footer">
+          <div class="sc-edit-bar hidden" id="scEditBar">
+            <span class="sc-edit-hint">✏️ <strong>Mode Edició:</strong> Canvia els metres dels forats. En desar, el tee de sortida es mourà al mapa automàticament a la distància indicada.</span>
+            <div class="sc-edit-actions">
+              <button id="btnSaveScorecardBottom" class="sc-btn-save">💾 Desar i aplicar al mapa</button>
+              <button id="btnCancelScorecardBottom" class="sc-btn-cancel">Cancel·lar</button>
+            </div>
+          </div>
           <div class="sc-quick-stats" id="scQuickStats"></div>
-          <p class="sc-note">
+          <p class="sc-note" id="scNoteText">
             * Fes clic a qualsevol forat per seleccionar-lo directament al mapa.
           </p>
         </div>
@@ -450,10 +486,10 @@
   <!-- Llibreria oficial de Supabase (client JS per a persistència al núvol) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Credencials de connexió a Supabase -->
-  <script src="supabase-config.js?v=4.0"></script>
+  <script src="supabase-config.js?v=4.2"></script>
 
   <!-- Dades de camps i Lògica de l'App -->
-  <script src="courses.js?v=4.0"></script>
-  <script src="app.js?v=4.0"></script>
+  <script src="courses.js?v=4.2"></script>
+  <script src="app.js?v=4.2"></script>
 </body>
 </html>

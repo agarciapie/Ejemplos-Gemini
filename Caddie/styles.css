@@ -441,7 +441,7 @@ html, body {
   position: fixed;
   bottom: 84px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
   background: #10b981;
   color: #022c22;
   font-weight: 700;
@@ -621,7 +621,7 @@ html, body {
   position: absolute;
   top: -32px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
   background: #0f172a;
   border: 2px solid #fbbf24;
   color: #fff;
@@ -1199,26 +1199,46 @@ a[href*="netlify.com"] {
 /* Brúixola indicador Nord (a la vista de caigudes del Green) */
 .north-compass-badge {
   position: absolute;
-  top: 8px;
-  left: 8px;
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  color: #f8fafc;
-  font-size: 0.65rem;
-  font-weight: 800;
-  padding: 2px 7px;
-  border-radius: 6px;
-  z-index: 14;
-  pointer-events: none;
+  top: 12px;
+  left: 14px;
+  z-index: 20;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 3px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  gap: 4px;
+  pointer-events: none;
 }
 
-.compass-n-arrow {
-  color: #ef4444;
-  font-size: 0.6rem;
+.compass-dial-wrap {
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.compass-dial-svg {
+  display: block;
+  width: 52px;
+  height: 52px;
+}
+
+.compass-needle-group {
+  transform-origin: 30px 30px;
+  transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.compass-badge-label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: #f8fafc;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+  padding: 1.5px 7px;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  letter-spacing: 0.02em;
 }
 
 /* Trajectòria visual del cop (Fletxa d'entrada des del Tee cap a la Bandera) */
@@ -1244,7 +1264,9 @@ a[href*="netlify.com"] {
 /* Marcador d'entrada del cop al perímetre del green */
 .tee-entry-marker {
   position: absolute;
-  transform: translate(-50%, -50%);
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1303,7 +1325,7 @@ a[href*="netlify.com"] {
   position: absolute;
   bottom: 8px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
   background: rgba(15, 23, 42, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 12px;
@@ -1682,4 +1704,254 @@ a[href*="netlify.com"] {
   color: var(--text-muted);
   text-align: center;
   margin: 0;
+}
+
+
+/* ==============================================================
+   ESTILS PER A L'EDICIÓ DE DISTÀNCIES A LA TARGETA (SCORECARD)
+   ============================================================== */
+.sc-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.sc-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.sc-action-btn.edit {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  border-color: #38bdf8;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);
+}
+
+.sc-action-btn.edit:hover {
+  background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
+  transform: translateY(-1px);
+}
+
+.sc-action-btn.save {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  border-color: #34d399;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.4);
+}
+
+.sc-action-btn.save:hover {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  transform: translateY(-1px);
+}
+
+.sc-action-btn.cancel {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #cbd5e1;
+}
+
+.sc-action-btn.cancel:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+}
+
+.sc-action-btn.round2 {
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+  border-color: #a78bfa;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(139, 92, 246, 0.35);
+}
+
+.sc-action-btn.round2:hover {
+  background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
+  transform: translateY(-1px);
+}
+
+.sc-shared-tag {
+  display: inline-block;
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: #a78bfa;
+  background: rgba(139, 92, 246, 0.18);
+  border: 1px solid rgba(139, 92, 246, 0.4);
+  padding: 1px 4px;
+  border-radius: 4px;
+  margin-left: 3px;
+  letter-spacing: 0.02em;
+}
+
+.sc-input-dist-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.sc-dist-input {
+  width: 58px;
+  background: #0f172a;
+  border: 1.5px solid #38bdf8;
+  border-radius: 5px;
+  color: #38bdf8;
+  font-size: 0.85rem;
+  font-weight: 800;
+  font-family: var(--font-mono);
+  text-align: center;
+  padding: 3px 2px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sc-dist-input:focus {
+  border-color: #facc15;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25);
+  color: #facc15;
+}
+
+.sc-dist-unit {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.sc-input-mini {
+  background: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+  padding: 2px 2px;
+  outline: none;
+}
+
+.sc-input-mini:focus {
+  border-color: #38bdf8;
+}
+
+.sc-table.edit-mode .sc-hole-row {
+  cursor: default;
+}
+
+.sc-table.edit-mode .sc-hole-row:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.sc-edit-bar {
+  background: rgba(2, 132, 199, 0.15);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 8px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: modalFadeIn 0.15s ease-out;
+}
+
+.sc-edit-hint {
+  font-size: 0.72rem;
+  color: #e0f2fe;
+  line-height: 1.35;
+}
+
+.sc-edit-hint strong {
+  color: #38bdf8;
+}
+
+.sc-edit-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.sc-btn-save {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  border: 1px solid #34d399;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 6px 14px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.35);
+}
+
+.sc-btn-save:hover {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  transform: translateY(-1px);
+}
+
+.sc-btn-cancel {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  color: #cbd5e1;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.sc-btn-cancel:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+}
+
+
+/* ==========================================
+   SEGURETAT I GESTIÓ D'EDICIONS (ADMIN / RESTAURAR)
+   ========================================== */
+.quick-restore-btn {
+  font-size: 0.72rem;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.quick-restore-btn:hover {
+  background: rgba(239, 68, 68, 0.32);
+  color: #fff;
+  border-color: rgba(239, 68, 68, 0.6);
+}
+
+.secondary-action-btn.btn-restore-danger {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+}
+
+.secondary-action-btn.btn-restore-danger:hover {
+  background: rgba(239, 68, 68, 0.28);
+  color: #fff;
+}
+
+.secondary-action-btn.btn-publish-cloud {
+  background: rgba(99, 102, 241, 0.2);
+  border-color: rgba(99, 102, 241, 0.45);
+  color: #c7d2fe;
+}
+
+.secondary-action-btn.btn-publish-cloud:hover {
+  background: rgba(99, 102, 241, 0.35);
+  color: #fff;
 }

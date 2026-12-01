@@ -283,7 +283,7 @@ class FotoPosterApp(tk.Tk):
         self.btn_save_pdf = ttk.Button(action_card, text="💾 Desar com a PDF (Llest per imprimir)", style="Primary.TButton", command=self.on_save_pdf)
         self.btn_save_pdf.pack(fill=tk.X, pady=4)
 
-        self.btn_print_direct = ttk.Button(action_card, text="🖨️ Imprimir a la impressora predeterminada", command=self.on_print_direct)
+        self.btn_print_direct = ttk.Button(action_card, text="🖨️ Imprimir / Obrir per imprimir", command=self.on_print_direct)
         self.btn_print_direct.pack(fill=tk.X, pady=4)
 
         btn_export_imgs = ttk.Button(action_card, text="🖼️ Exportar fulls com a PNG...", command=self.on_export_images)
@@ -628,7 +628,7 @@ class FotoPosterApp(tk.Tk):
         threading.Thread(target=task, daemon=True).start()
 
     def on_print_direct(self):
-        """Genera un PDF temporal i l'envia directament a la impressora predeterminada."""
+        """Genera un PDF temporal i l'envia a imprimir o l'obre al visor per imprimir."""
         if not self.processor or not self.processor.is_loaded():
             messagebox.showwarning("Atenció", "Primer cal carregar una imatge.")
             return
@@ -636,30 +636,47 @@ class FotoPosterApp(tk.Tk):
         total = self.poster_config.total_sheets
         confirm = messagebox.askokcancel(
             "Confirmar impressió",
-            f"Aquesta acció imprimirà {total} fulls A4 a la teva impressora predeterminada de Windows.\n\nVols continuar?"
+            f"Es generarà el document de {total} fulls A4 preparat per imprimir.\n\nVols continuar?"
         )
         if not confirm:
             return
 
         def task():
             try:
-                self.set_processing_state(True, "Preparant impressió directa...")
-                temp_pdf = os.path.join(tempfile.gettempdir(), f"fotoposter_{os.getpid()}.pdf")
+                self.set_processing_state(True, "Preparant impressió dels fulls...")
+                import time
+                temp_pdf = os.path.join(tempfile.gettempdir(), f"fotoposter_{os.getpid()}_{int(time.time())}.pdf")
 
                 def progress(cur, tot):
                     pct = int((cur / tot) * 100)
                     self.prog_bar["value"] = pct
-                    self.lbl_progress.config(text=f"Preparant pàgina {cur} de {tot}...")
+                    self.lbl_progress.config(text=f"Processant pàgina {cur} de {tot} ({pct}%)...")
 
                 self.processor.export_pdf(temp_pdf, self.poster_config, progress_callback=progress)
                 self.set_processing_state(False)
 
-                # Comanda d'impressió estàndard de Windows
-                os.startfile(temp_pdf, "print")
-                messagebox.showinfo("Enviat a la impressora", f"S'han enviat els {total} fulls A4 a la cua d'impressió.")
+                # Intentar primer la comanda d'impressió silenciosa directa de Windows
+                try:
+                    os.startfile(temp_pdf, "print")
+                    messagebox.showinfo("Enviat a la impressora", f"S'han enviat els {total} fulls A4 a la cua d'impressió.")
+                except OSError:
+                    # [WinError 1155] o no hi ha aplicació associada al verb 'print':
+                    # Obrim el PDF amb el visor predeterminat del sistema (Edge, Chrome, Acrobat, etc.)
+                    try:
+                        os.startfile(temp_pdf)
+                        messagebox.showinfo(
+                            "Llest per imprimir",
+                            f"Windows no disposa d'un programa d'impressió silenciosa en segon pla associat a fitxers PDF (WinError 1155).\n\n"
+                            f"✅ S'ha obert el document amb els {total} fulls A4 al teu visor habitual (com Microsoft Edge, Chrome o Acrobat).\n\n"
+                            f"👉 Només has de prémer Ctrl + P o fer clic a la icona d'imprimir.\n\n"
+                            f"💡 Consell per al muntatge: a la finestra d'impressió, assegura't de triar 'Mida real' o 'Escala: 100%' "
+                            f"(sense reduir ni ajustar) perquè les mesures dels fulls encaixin a la perfecció."
+                        )
+                    except Exception as open_err:
+                        messagebox.showerror("Error en obrir el PDF", f"No s'ha pogut obrir el fitxer per imprimir:\n{str(open_err)}")
             except Exception as e:
                 self.set_processing_state(False)
-                messagebox.showerror("Error d'impressió", f"No s'ha pogut enviar a la impressora:\n{str(e)}")
+                messagebox.showerror("Error d'impressió", f"S'ha produït un error:\n{str(e)}")
 
         threading.Thread(target=task, daemon=True).start()
 

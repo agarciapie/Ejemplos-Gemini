@@ -7,6 +7,9 @@
 const SUPABASE_URL = "https://dxyyxjcinogiehsppfhf.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR4eXl4amNpbm9naWVoc3BwZmhmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM2NDc2OTEsImV4cCI6MjEwOTIyMzY5MX0.qNJmGUMBsMRwzsgRY-rlbLW3eHRB7mDiSsy-BEpWBY4";
 
+// Clau d'administrador per autoritzar publicacions globals al núvol (Supabase)
+const ADMIN_PIN = "caddie2026";
+
 // Inicialitzador del client de Supabase
 let supabaseClient = null;
 

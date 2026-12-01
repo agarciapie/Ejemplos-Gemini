@@ -96,6 +96,27 @@ const COURSES_DATA = [
     teesAvailable: [
       { id: "comp", name: "Competició (FCPP)", color: "#3b82f6", textColor: "#fff", offsetMeters: 0 },
       { id: "social", name: "Social / Groga", color: "#eab308", textColor: "#000", offsetMeters: -4 }
+    ],
+    osmVerified: true,
+    holes: [
+      { number: 1, par: 3, hcp: 1, officialMeters: 110, tee: { lat: 41.395405, lng: 2.044692 }, green: { lat: 41.396215, lng: 2.045448 }, greenRadius: 8, source: "FCPP", description: "110m · Par 3 (Hcp 1) - Sortida des de la casa club cap al centre del camp." },
+      { number: 2, par: 3, hcp: 8, officialMeters: 88, tee: { lat: 41.396254, lng: 2.045526 }, green: { lat: 41.397042, lng: 2.045618 }, greenRadius: 8, source: "FCPP", description: "88m · Par 3 (Hcp 8) - Tir recte cap a la zona nord defensada per búnquer." },
+      { number: 3, par: 3, hcp: 18, officialMeters: 79, tee: { lat: 41.396948, lng: 2.045499 }, green: { lat: 41.397071, lng: 2.046432 }, greenRadius: 8, source: "FCPP", description: "79m · Par 3 (Hcp 18) - Tir curt a l'extrem nord-est vora el búnquer de sorra." },
+      { number: 4, par: 3, hcp: 16, officialMeters: 52, tee: { lat: 41.396897, lng: 2.046398 }, green: { lat: 41.396431, lng: 2.046452 }, greenRadius: 8, source: "FCPP", description: "52m · Par 3 (Hcp 16) - Forat més curt del camp, precisió de wedge cap al sud." },
+      { number: 5, par: 3, hcp: 10, officialMeters: 107, tee: { lat: 41.396351, lng: 2.04646 }, green: { lat: 41.395392, lng: 2.046348 }, greenRadius: 8, source: "FCPP", description: "107m · Par 3 (Hcp 10) - Corredor est en direcció al límit sud del recorregut." },
+      { number: 6, par: 3, hcp: 9, officialMeters: 99, tee: { lat: 41.395307, lng: 2.046201 }, green: { lat: 41.395152, lng: 2.045032 }, greenRadius: 8, source: "FCPP", description: "99m · Par 3 (Hcp 9) - Retorn cap a l'oest enllaçant amb la zona central." },
+      { number: 7, par: 3, hcp: 17, officialMeters: 77, tee: { lat: 41.395188, lng: 2.044953 }, green: { lat: 41.395788, lng: 2.044491 }, greenRadius: 8, source: "FCPP", description: "77m · Par 3 (Hcp 17) - Tir en angle suau cap al green interior." },
+      { number: 8, par: 3, hcp: 3, officialMeters: 104, tee: { lat: 41.395842, lng: 2.044547 }, green: { lat: 41.396608, lng: 2.045262 }, greenRadius: 8, source: "FCPP", description: "104m · Par 3 (Hcp 3) - Forat exigent creuant la part mitjana cap al nord." },
+      { number: 9, par: 3, hcp: 4, officialMeters: 100, tee: { lat: 41.396557, lng: 2.045148 }, green: { lat: 41.395712, lng: 2.044738 }, greenRadius: 8, source: "FCPP", description: "100m · Par 3 (Hcp 4) - Tancament de la 1a volta arribant vora la Casa Club." },
+      { number: 10, par: 3, hcp: 2, officialMeters: 104, sharedGreenWith: 1, tee: { lat: 41.395422, lng: 2.044787 }, green: { lat: 41.396215, lng: 2.045448 }, greenRadius: 8, source: "FCPP", description: "104m · Par 3 (Hcp 2) - 2a Volta · Green compartit amb Forat 1." },
+      { number: 11, par: 3, hcp: 5, officialMeters: 106, sharedGreenWith: 2, tee: { lat: 41.396089, lng: 2.045574 }, green: { lat: 41.397042, lng: 2.045618 }, greenRadius: 8, source: "FCPP", description: "106m · Par 3 (Hcp 5) - 2a Volta · Green compartit amb Forat 2." },
+      { number: 12, par: 3, hcp: 14, officialMeters: 83, sharedGreenWith: 3, tee: { lat: 41.397006, lng: 2.045441 }, green: { lat: 41.397071, lng: 2.046432 }, greenRadius: 8, source: "FCPP", description: "83m · Par 3 (Hcp 14) - 2a Volta · Green compartit amb Forat 3." },
+      { number: 13, par: 3, hcp: 13, officialMeters: 64, sharedGreenWith: 4, tee: { lat: 41.397001, lng: 2.046345 }, green: { lat: 41.396431, lng: 2.046452 }, greenRadius: 8, source: "FCPP", description: "64m · Par 3 (Hcp 13) - 2a Volta · Green compartit amb Forat 4." },
+      { number: 14, par: 3, hcp: 12, officialMeters: 83, sharedGreenWith: 5, tee: { lat: 41.396131, lng: 2.046486 }, green: { lat: 41.395392, lng: 2.046348 }, greenRadius: 8, source: "FCPP", description: "83m · Par 3 (Hcp 12) - 2a Volta · Green compartit amb Forat 5." },
+      { number: 15, par: 3, hcp: 11, officialMeters: 76, sharedGreenWith: 6, tee: { lat: 41.395329, lng: 2.045912 }, green: { lat: 41.395152, lng: 2.045032 }, greenRadius: 8, source: "FCPP", description: "76m · Par 3 (Hcp 11) - 2a Volta · Green compartit amb Forat 6." },
+      { number: 16, par: 3, hcp: 15, officialMeters: 81, sharedGreenWith: 7, tee: { lat: 41.395128, lng: 2.044901 }, green: { lat: 41.395788, lng: 2.044491 }, greenRadius: 8, source: "FCPP", description: "81m · Par 3 (Hcp 15) - 2a Volta · Green compartit amb Forat 7." },
+      { number: 17, par: 3, hcp: 7, officialMeters: 89, sharedGreenWith: 8, tee: { lat: 41.395977, lng: 2.044605 }, green: { lat: 41.396608, lng: 2.045262 }, greenRadius: 8, source: "FCPP", description: "89m · Par 3 (Hcp 7) - 2a Volta · Green compartit amb Forat 8." },
+      { number: 18, par: 3, hcp: 6, officialMeters: 88, sharedGreenWith: 9, tee: { lat: 41.396476, lng: 2.045011 }, green: { lat: 41.395712, lng: 2.044738 }, greenRadius: 8, source: "FCPP", description: "88m · Par 3 (Hcp 6) - 2a Volta · Green compartit amb Forat 9." }
     ]
   },
 {
