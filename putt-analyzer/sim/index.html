@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Putt Analyzer — Simulador AMOLED 466×466 (ESP32-S3-1.75C)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="workspace">
+    <!-- Columna esquerra: Dispositiu físic simulat 466x466 -->
+    <main class="device-stage">
+      <header class="stage-header">
+        <span class="badge">ESP32-S3-Touch-AMOLED-1.75C · 466×466 px</span>
+        <h1>Simulador UI &amp; Putts</h1>
+        <p class="hint">Arrossega horitzontalment sobre la pantalla (swipe) o usa les fletxes <code>←</code> <code>→</code> per canviar de vista.</p>
+      </header>
+
+      <div class="device-wrapper">
+        <!-- Botons laterals simulats de la placa Waveshare -->
+        <button id="btn-pwr" class="hw-btn hw-btn-pwr" title="Botó PWR (Dormir / Despertar)">PWR</button>
+        <button id="btn-boot" class="hw-btn hw-btn-boot" title="Botó BOOT (Simular nou putt)">BOOT</button>
+        <div class="hw-usbc" title="Port USB-C"></div>
+
+        <!-- Carcassa d'alumini CNC -->
+        <div class="bezel">
+          <!-- Pantalla AMOLED 466x466 exacta -->
+          <div id="amoled-screen" class="amoled-screen" role="region" aria-label="Pantalla AMOLED 466x466">
+            <!-- Arc verd superior d'estat -->
+            <svg class="status-arc-svg" viewBox="0 0 466 466" aria-hidden="true">
+              <path id="status-arc-bg" d="M 168 32 A 208 208 0 0 1 298 32" fill="none" stroke="#1e2421" stroke-width="7" stroke-linecap="round" />
+              <path id="status-arc-fg" d="M 168 32 A 208 208 0 0 1 298 32" fill="none" stroke="#22c55e" stroke-width="7" stroke-linecap="round" />
+            </svg>
+
+            <!-- Barra d'estat discreta (bateria + icona ajustos) -->
+            <div class="top-meta">
+              <span id="putt-counter-pill" class="putt-count">15 putts</span>
+            </div>
+
+            <!-- Contenidor de la pantalla activa -->
+            <div id="screen-content" class="screen-content"></div>
+
+            <!-- Peu de pantalla: indicador i nom de la vista -->
+            <div class="bottom-nav-indicator">
+              <div class="home-pill"></div>
+              <div id="screen-title" class="screen-title">Resum</div>
+              <div id="screen-dots" class="screen-dots"></div>
+            </div>
+
+            <!-- Capa de suspensió (Sleep mode) -->
+            <div id="sleep-overlay" class="sleep-overlay hidden">
+              <div class="sleep-text">PANTALLA EN REPÒS<br><small>Prem PWR o toca la pantalla</small></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Navegació ràpida per pantalla -->
+      <nav id="quick-nav" class="quick-nav" aria-label="Pantalles del dispositiu"></nav>
+    </main>
+
+    <!-- Columna dreta: Panell de simulació d'IMU i Putts -->
+    <aside class="control-panel">
+      <section class="panel-card">
+        <h2>Simular un Putt</h2>
+        <p class="panel-desc">Genera dades d'un cop nou i actualitza totes les pantalles i estadístiques.</p>
+        <div class="preset-grid">
+          <button class="btn btn-primary" data-preset="perfect">Putt perfecte (2,3 m)</button>
+          <button class="btn" data-preset="open">Cara oberta (+1,8°)</button>
+          <button class="btn" data-preset="closed">Cara tancada (-1,5°)</button>
+          <button class="btn" data-preset="heel">Impacte al taló (7 mm)</button>
+          <button class="btn" data-preset="fast">Ritme ràpid (1,5:1)</button>
+          <button class="btn" data-preset="long">Putt llarg (5,8 m)</button>
+          <button class="btn btn-accent" data-preset="random">Putt aleatori</button>
+          <button class="btn btn-ghost" id="btn-reset-session">Reiniciar sessió</button>
+        </div>
+      </section>
+
+      <section class="panel-card">
+        <h2>Inclinació del Green (Preparació / IMU)</h2>
+        <p class="panel-desc">Mou els lliscadors per veure reaccionar la pantalla <strong>Preparació</strong> en temps real.</p>
+        <label class="slider-row">
+          <span>Pujada / Baixada: <strong id="val-pitch">+1.2%</strong></span>
+          <input type="range" id="sim-pitch" min="-5" max="5" step="0.1" value="1.2" />
+        </label>
+        <label class="slider-row">
+          <span>Caiguda lateral (Esq/Dreta): <strong id="val-roll">-0.8%</strong></span>
+          <input type="range" id="sim-roll" min="-5" max="5" step="0.1" value="-0.8" />
+        </label>
+        <label class="slider-row">
+          <span>Estabilitat pal (Posició): <strong id="val-steady">Quiet (Llest)</strong></span>
+          <input type="checkbox" id="sim-steady" checked />
+        </label>
+      </section>
+
+      <section class="panel-card">
+        <h2>Unitats i Configuració Ràpida</h2>
+        <div class="toggle-row">
+          <span>Sistema d'unitats</span>
+          <div class="segmented" id="unit-toggle">
+            <button data-unit="metric" class="active">Mètric (cm, m, km/h)</button>
+            <button data-unit="imperial">Imperial (in, ft, mph)</button>
+          </div>
+        </div>
+        <div class="toggle-row">
+          <span>Velocitat de Green (Stimp)</span>
+          <select id="stimp-select">
+            <option value="8">Stimp 8 (Lent)</option>
+            <option value="9">Stimp 9</option>
+            <option value="10" selected>Stimp 10 (Estàndard)</option>
+            <option value="11">Stimp 11 (Ràpid)</option>
+            <option value="12">Stimp 12 (Torneig)</option>
+            <option value="13">Stimp 13 (Molt ràpid)</option>
+          </select>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

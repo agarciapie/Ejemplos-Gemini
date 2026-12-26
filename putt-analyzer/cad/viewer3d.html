@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visor 3D — Subjecció Magnètica Putt Analyzer (ESP32-S3-1.75C)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background: #0d1015;
+      color: #f3f4f6;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+    }
+    .hud {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      width: 310px;
+      background: rgba(18, 22, 29, 0.9);
+      backdrop-filter: blur(10px);
+      border: 1px solid #28303d;
+      border-radius: 16px;
+      padding: 16px 18px;
+      z-index: 10;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      color: #22c55e;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      padding: 3px 9px;
+      border-radius: 99px;
+      margin-bottom: 8px;
+    }
+    h1 { font-size: 17px; font-weight: 700; margin-bottom: 4px; }
+    .sub { font-size: 12px; color: #9ca3af; line-height: 1.4; margin-bottom: 14px; }
+
+    .ctrl-group { margin-bottom: 14px; }
+    .ctrl-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: #d1d5db;
+      margin-bottom: 6px;
+    }
+    .ctrl-label strong { color: #22c55e; }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #22c55e;
+      cursor: pointer;
+    }
+
+    .checks {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 14px;
+    }
+    .checks label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: #d1d5db;
+      cursor: pointer;
+    }
+    .checks input { accent-color: #22c55e; width: 15px; height: 15px; }
+
+    .views {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    button {
+      background: #1d232e;
+      color: #e5e7eb;
+      border: 1px solid #313949;
+      border-radius: 8px;
+      padding: 7px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: #273040; border-color: #22c55e; color: #fff; }
+
+    .specs {
+      border-top: 1px solid #252c38;
+      padding-top: 10px;
+      font-size: 11.5px;
+      color: #9ca3af;
+      line-height: 1.55;
+    }
+    .specs strong { color: #e5e7eb; }
+
+    .hint-bar {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(18, 22, 29, 0.85);
+      border: 1px solid #28303d;
+      padding: 7px 16px;
+      border-radius: 99px;
+      font-size: 12px;
+      color: #9ca3af;
+      pointer-events: none;
+    }
+    .hint-bar strong { color: #e5e7eb; }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <aside class="hud">
+    <span class="badge">VISOR 3D INTERACTIU · ESCALA REAL (mm)</span>
+    <h1>Subjecció Magnètica 1.75C</h1>
+    <p class="sub">Base roscada al grip + 4 imants Ø6×2 mm + creu antirotació asimètrica a 0°.</p>
+
+    <div class="ctrl-group">
+      <div class="ctrl-label">
+        <span>Separació (Explode)</span>
+        <strong id="explode-val">14 mm</strong>
+      </div>
+      <input type="range" id="explode-slider" min="0" max="26" step="0.5" value="14" />
+    </div>
+
+    <div class="checks">
+      <label><input type="checkbox" id="chk-base" checked /> Peça 1: Base al grip (Ø38 mm)</label>
+      <label><input type="checkbox" id="chk-adapter" checked /> Peça 2: Adaptador posterior (Ø49 mm)</label>
+      <label><input type="checkbox" id="chk-device" checked /> Placa Waveshare ESP32-S3 1.75C</label>
+      <label><input type="checkbox" id="chk-magnets" checked /> Imants neodimi Ø6×2 mm (8×)</label>
+      <label><input type="checkbox" id="chk-axes" checked /> Fletxa +X (direcció objectiu)</label>
+    </div>
+
+    <div class="views">
+      <button id="view-iso">Perspectiva</button>
+      <button id="view-side">Vista lateral</button>
+      <button id="view-top">Vista superior</button>
+      <button id="view-bottom">Vista inferior</button>
+    </div>
+
+    <div class="specs">
+      <div><strong>Placa:</strong> Ø49,0 × 13,5 mm · <strong>Pantalla:</strong> Ø43,76 mm</div>
+      <div><strong>Base grip:</strong> Ø38,0 × 5,2 mm · <strong>Cargol:</strong> 13,5 mm</div>
+      <div><strong>Guia:</strong> Creu asimètrica (+3 mm cap a +X)</div>
+    </div>
+  </aside>
+
+  <div class="hint-bar">
+    <strong>Botó esquerre:</strong> girar &nbsp;·&nbsp; <strong>Roda:</strong> zoom &nbsp;·&nbsp; <strong>Botó dret:</strong> desplaçar
+  </div>
+
+  <!-- Three.js UMD (funciona directament obrint el fitxer HTML localment sense servidor) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    (function () {
+      // Paràmetres idèntics a cad/mount_params.scad (en mm)
+      const P = {
+        deviceD: 49.0,
+        deviceH: 13.5,
+        screenD: 43.76,
+        baseD: 38.0,
+        baseThick: 5.2,
+        adapterThick: 4.6,
+        adapterLipH: 1.4,
+        adapterLipWall: 1.4,
+        magnetD: 6.0,
+        magnetH: 2.0,
+        magnetR: 12.8,
+        crossW: 4.2,
+        crossLen: 14.0,
+        crossExtra: 3.0,
+        crossH: 2.2,
+        studLen: 13.5,
+        studBaseD: 6.8,
+        studTipD: 4.0,
+        studPitch: 2.2,
+      };
+
+      // Escena, càmera i renderitzador
+      const wrap = document.getElementById("canvas-wrap");
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0d1015);
+
+      const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.5, 500);
+      camera.position.set(58, 42, 68);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      wrap.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.target.set(0, 12, 0);
+
+      // Il·luminació d'estudi
+      scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+      const keyLight = new THREE.DirectionalLight(0xffffff, 0.95);
+      keyLight.position.set(55, 90, 50);
+      scene.add(keyLight);
+      const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.45);
+      fillLight.position.set(-60, 25, -45);
+      scene.add(fillLight);
+      const rimLight = new THREE.DirectionalLight(0x22c55e, 0.25);
+      rimLight.position.set(0, -40, 40);
+      scene.add(rimLight);
+
+      // Graella de referència suau
+      const grid = new THREE.GridHelper(120, 24, 0x2a3342, 0x191f2a);
+      grid.position.y = -18;
+      scene.add(grid);
+
+      // Materials
+      const matPetgDark = new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.55, metalness: 0.12 });
+      const matAdapter  = new THREE.MeshStandardMaterial({ color: 0x2c323d, roughness: 0.48, metalness: 0.15 });
+      const matAlum     = new THREE.MeshStandardMaterial({ color: 0x181b21, roughness: 0.32, metalness: 0.72 });
+      const matMagnet   = new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.18, metalness: 0.92 });
+      const matWhite    = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.05 });
+      const matSlot     = new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.9,  metalness: 0.0 });
+      const matGreen    = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x14532d, roughness: 0.3 });
+
+      // Helpers d'orientació: a Three.js Y és amunt (equivalent a Z d'OpenSCAD), X és +X (objectiu)
+      function addMagnetsTo(group, yCenter) {
+        const magGrp = new THREE.Group();
+        const geo = new THREE.CylinderGeometry(P.magnetD / 2, P.magnetD / 2, P.magnetH, 32);
+        [45, 135, 225, 315].forEach(deg => {
+          const rad = (deg * Math.PI) / 180;
+          const m = new THREE.Mesh(geo, matMagnet);
+          m.position.set(Math.cos(rad) * P.magnetR, yCenter, Math.sin(rad) * P.magnetR);
+          magGrp.add(m);
+        });
+        group.add(magGrp);
+        return magGrp;
+      }
+
+      function makeAsymmetricCrossMesh(height, mat) {
+        const grp = new THREE.Group();
+        const armY = new THREE.Mesh(new THREE.BoxGeometry(P.crossW, height, P.crossLen), mat);
+        const armX = new THREE.Mesh(new THREE.BoxGeometry(P.crossLen + P.crossExtra, height, P.crossW), mat);
+        armX.position.x = P.crossExtra / 2;
+        grp.add(armY, armX);
+        return grp;
+      }
+
+      // =======================================================================
+      // 1. PEÇA 1: BASE MAGNÈTICA FIXA AL GRIP
+      // =======================================================================
+      const baseGroup = new THREE.Group();
+
+      // Disc base bisellat
+      const baseBevel = new THREE.Mesh(
+        new THREE.CylinderGeometry(P.baseD / 2, (P.baseD - 2.0) / 2, 1.2, 64),
+        matPetgDark
+      );
+      baseBevel.position.y = 0.6;
+      baseGroup.add(baseBevel);
+
+      const baseTop = new THREE.Mesh(
+        new THREE.CylinderGeometry(P.baseD / 2, P.baseD / 2, P.baseThick - 1.2, 64),
+        matPetgDark
+      );
+      baseTop.position.y = 1.2 + (P.baseThick - 1.2) / 2;
+      baseGroup.add(baseTop);
+
+      // Relleu mascle de la creu asimètrica (+X més llarg)
+      const crossKey = makeAsymmetricCrossMesh(P.crossH, matPetgDark);
+      crossKey.position.y = P.baseThick + P.crossH / 2;
+      baseGroup.add(crossKey);
+
+      // Marca blanca d'alineació a +X
+      const baseMark = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.6, 3), matWhite);
+      baseMark.rotation.z = -Math.PI / 2;
+      baseMark.position.set(P.baseD / 2 + 0.1, P.baseThick / 2, 0);
+      baseGroup.add(baseMark);
+
+      // Cargol cònic inferior per al forat del grip
+      const studCore = new THREE.Mesh(
+        new THREE.CylinderGeometry(P.studBaseD / 2, P.studTipD / 2, P.studLen, 36),
+        matPetgDark
+      );
+      studCore.position.y = -P.studLen / 2;
+      baseGroup.add(studCore);
+
+      const studFillet = new THREE.Mesh(
+        new THREE.CylinderGeometry((P.studBaseD + 3.2) / 2, P.studBaseD / 2, 1.8, 36),
+        matPetgDark
+      );
+      studFillet.position.y = -0.9;
+      baseGroup.add(studFillet);
+
+      const numRibs = Math.floor((P.studLen - 2.0) / P.studPitch);
+      for (let i = 0; i < numRibs; i++) {
+        const yOff = 1.6 + i * P.studPitch;
+        const t = yOff / P.studLen;
+        const dLocal = P.studBaseD * (1 - t) + P.studTipD * t;
+        const rib = new THREE.Mesh(
+          new THREE.CylinderGeometry((dLocal + 1.4) / 2, dLocal / 2, P.studPitch * 0.62, 32),
+          matPetgDark
+        );
+        rib.position.y = -yOff - (P.studPitch * 0.31);
+        baseGroup.add(rib);
+      }
+
+      const baseMagnets = addMagnetsTo(baseGroup, P.baseThick - P.magnetH / 2 + 0.05);
+      scene.add(baseGroup);
+
+      // =======================================================================
+      // 2. CONJUNT SUPERIOR MÒBIL (Adaptador + Placa ESP32-S3)
+      // =======================================================================
+      const upperGroup = new THREE.Group();
+
+      // Peça 2: Adaptador posterior
+      const adapterGroup = new THREE.Group();
+      const adapterDisc = new THREE.Mesh(
+        new THREE.CylinderGeometry(P.deviceD / 2, P.deviceD / 2, P.adapterThick, 64),
+        matAdapter
+      );
+      adapterDisc.position.y = P.adapterThick / 2;
+      adapterGroup.add(adapterDisc);
+
+      // Vora exterior de centratge sobre la carcassa d'alumini
+      const lipShape = new THREE.Shape();
+      lipShape.absarc(0, 0, P.deviceD / 2 + P.adapterLipWall, 0, Math.PI * 2, false);
+      const lipHole = new THREE.Path();
+      lipHole.absarc(0, 0, P.deviceD / 2 + 0.18, 0, Math.PI * 2, true);
+      lipShape.holes.push(lipHole);
+      const lipGeo = new THREE.ExtrudeGeometry(lipShape, { depth: P.adapterLipH, bevelEnabled: false, curveSegments: 64 });
+      const lipMesh = new THREE.Mesh(lipGeo, matAdapter);
+      lipMesh.rotation.x = -Math.PI / 2;
+      lipMesh.position.y = P.adapterThick;
+      adapterGroup.add(lipMesh);
+
+      // Indicador visual del rebaix femella a la cara inferior de l'adaptador
+      const slotPreview = makeAsymmetricCrossMesh(0.25, matSlot);
+      slotPreview.scale.set(1.06, 1, 1.06);
+      slotPreview.position.y = 0.05;
+      adapterGroup.add(slotPreview);
+
+      // Marca d'alineació +X
+      const adMark = new THREE.Mesh(new THREE.ConeGeometry(1.4, 2.4, 3), matWhite);
+      adMark.rotation.z = -Math.PI / 2;
+      adMark.position.set(P.deviceD / 2 + 0.1, P.adapterThick / 2, 0);
+      adapterGroup.add(adMark);
+
+      const adapterMagnets = addMagnetsTo(adapterGroup, P.magnetH / 2 - 0.05);
+      upperGroup.add(adapterGroup);
+
+      // 3. Placa Waveshare ESP32-S3-Touch-AMOLED-1.75C
+      const deviceGroup = new THREE.Group();
+      deviceGroup.position.y = P.adapterThick + 0.3;
+
+      const caseBody = new THREE.Mesh(
+        new THREE.CylinderGeometry(P.deviceD / 2, P.deviceD / 2, P.deviceH, 64),
+        matAlum
+      );
+      caseBody.position.y = P.deviceH / 2;
+      deviceGroup.add(caseBody);
+
+      // Port USB-C al lateral (-X)
+      const usbc = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3.2, 9.0), matSlot);
+      usbc.position.set(-P.deviceD / 2 + 0.2, P.deviceH / 2, 0);
+      deviceGroup.add(usbc);
+
+      // Botons PWR i BOOT al lateral (+Z)
+      const btnPwr = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.2, 1.4), matMagnet);
+      btnPwr.position.set(5, P.deviceH / 2, P.deviceD / 2 + 0.2);
+      const btnBoot = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.2, 1.4), matMagnet);
+      btnBoot.position.set(-5, P.deviceH / 2, P.deviceD / 2 + 0.2);
+      deviceGroup.add(btnPwr, btnBoot);
+
+      // Textura de pantalla AMOLED en català amb Canvas
+      const uiCanvas = document.createElement("canvas");
+      uiCanvas.width = 512;
+      uiCanvas.height = 512;
+      const ctx = uiCanvas.getContext("2d");
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, 512, 512);
+      // Arc verd superior (apuntant a +X)
+      ctx.strokeStyle = "#22c55e";
+      ctx.lineWidth = 10;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(256, 256, 224, -Math.PI * 0.65, -Math.PI * 0.35);
+      ctx.stroke();
+      // Textos catalans
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#8e969e";
+      ctx.font = "600 22px sans-serif";
+      ctx.fillText("15 putts", 256, 84);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 88px sans-serif";
+      ctx.fillText("+0.2°", 256, 225);
+      ctx.fillStyle = "#22c55e";
+      ctx.font = "700 38px sans-serif";
+      ctx.fillText("Quadrada", 256, 278);
+      ctx.fillStyle = "#9ca3af";
+      ctx.font = "600 26px sans-serif";
+      ctx.fillText("Ritme 2.0:1  ·  2,3 m", 256, 338);
+      ctx.fillStyle = "#6b7280";
+      ctx.font = "600 20px sans-serif";
+      ctx.fillText("Angle de cara", 256, 455);
+
+      const uiTex = new THREE.CanvasTexture(uiCanvas);
+      const screenMesh = new THREE.Mesh(
+        new THREE.CircleGeometry(P.screenD / 2, 64),
+        new THREE.MeshBasicMaterial({ map: uiTex })
+      );
+      screenMesh.rotation.x = -Math.PI / 2;
+      screenMesh.rotation.z = -Math.PI / 2; // Alinea la part superior de la pantalla cap a +X
+      screenMesh.position.y = P.deviceH + 0.08;
+      deviceGroup.add(screenMesh);
+
+      upperGroup.add(deviceGroup);
+      scene.add(upperGroup);
+
+      // Fletxa d'eix +X (direcció objectiu / perpendicular a la cara del putter)
+      const axisGroup = new THREE.Group();
+      const arrow = new THREE.ArrowHelper(
+        new THREE.Vector3(1, 0, 0),
+        new THREE.Vector3(24, 2.6, 0),
+        18,
+        0x22c55e,
+        5,
+        3.2
+      );
+      axisGroup.add(arrow);
+      scene.add(axisGroup);
+
+      // Controls UI
+      const slider = document.getElementById("explode-slider");
+      const explodeVal = document.getElementById("explode-val");
+
+      function updateExplode() {
+        const gap = parseFloat(slider.value);
+        explodeVal.textContent = gap === 0 ? "0 mm (Acoblat)" : `${gap} mm`;
+        upperGroup.position.y = P.baseThick + gap;
+      }
+      slider.addEventListener("input", updateExplode);
+      updateExplode();
+
+      document.getElementById("chk-base").addEventListener("change", e => baseGroup.visible = e.target.checked);
+      document.getElementById("chk-adapter").addEventListener("change", e => adapterGroup.visible = e.target.checked);
+      document.getElementById("chk-device").addEventListener("change", e => deviceGroup.visible = e.target.checked);
+      document.getElementById("chk-magnets").addEventListener("change", e => {
+        baseMagnets.visible = e.target.checked;
+        adapterMagnets.visible = e.target.checked;
+      });
+      document.getElementById("chk-axes").addEventListener("change", e => axisGroup.visible = e.target.checked);
+
+      // Vistes ràpides de càmera
+      document.getElementById("view-iso").addEventListener("click", () => {
+        camera.position.set(58, 42, 68); controls.target.set(0, 12, 0);
+      });
+      document.getElementById("view-side").addEventListener("click", () => {
+        camera.position.set(0, 12, 95); controls.target.set(0, 12, 0);
+      });
+      document.getElementById("view-top").addEventListener("click", () => {
+        camera.position.set(0, 110, 0.1); controls.target.set(0, 12, 0);
+      });
+      document.getElementById("view-bottom").addEventListener("click", () => {
+        camera.position.set(35, -75, 45); controls.target.set(0, 4, 0);
+      });
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene, camera);
+      }
+      animate();
+    })();
+  </script>
+</body>
+</html>
